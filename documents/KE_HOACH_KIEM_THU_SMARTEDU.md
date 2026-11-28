@@ -262,6 +262,10 @@ Không dùng mật khẩu/API key thật trong test data. Khôi phục môi trư
 | EVAL-09 | P0 | Học sinh mở bài tập đã được giáo viên duyệt nhận xét. | Trang kết quả có khối “Nhận xét bài làm của em”: điểm, trạng thái học tập/phẩm chất kèm lý do, điều làm tốt/cần cố gắng, nhận xét từng mục tiêu; phần chứng cứ đóng sẵn, bấm mới mở. |
 | EVAL-10 | P0 | Học sinh mở “Xem bài làm” của bài kiểm tra đã được duyệt. | Khối nhận xét hiện dưới phần kết quả của lượt làm; danh sách bài kiểm tra và danh sách bài tập có nhãn “Đã có nhận xét”. |
 | EVAL-11 | P1 | Bài chưa được duyệt, bài chỉ mới chấm điểm, hoặc nhận xét của học sinh khác. | Không hiện khối và không hiện nhãn; câu bị loại ở máy chủ (`rejected`) và lý do nội bộ không bao giờ xuất hiện trên giao diện học sinh. |
+| EVAL-12 | P0 | Lớp khối 10 (THCS/THPT), bài đạt 50% điểm. | Mức hiển thị là **Đạt** (không phải “Hoàn thành”); bỏ trống nhiều câu thì kết quả rèn luyện hạ xuống **Chưa đạt**. Không xuất hiện chữ “Hoàn thành” nào trên màn hình của lớp 10. |
+| EVAL-13 | P0 | Cùng dữ liệu bài làm, đổi khối lớp sang khối 4 (tiểu học). | Mức hiển thị là **Hoàn thành** (thang ba mức); phẩm chất dùng **Tốt / Đạt / Cần cố gắng**. Máy chủ trả `framework.primary` với căn cứ Thông tư 27/2020. |
+| EVAL-14 | P1 | Xem ghi chú dưới khối nhận xét và trong bảng nhận xét theo lớp. | Ghi đúng số hiệu Thông tư theo cấp học (27/2020 với khối 1–5, 22/2021 với khối 6–12), kèm câu nêu rõ đây là gợi ý cho bài làm **không thay thế** xếp loại theo điểm trung bình môn học kì/cả năm. |
+| EVAL-15 | P1 | Xem lại nhận xét đã lưu từ trước khi có thay đổi thang mức (bản ghi chưa có khối `framework`). | Vẫn hiển thị bình thường, dùng nhãn trung tính “Học tập / Phẩm chất, năng lực”, **không tự bịa** số hiệu Thông tư. |
 
 ### 3.12. Lịch, thông báo, thùng rác, lịch sử — G13/G16/G17/H11/H12
 

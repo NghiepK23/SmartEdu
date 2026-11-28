@@ -15,6 +15,7 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 /* Lõi nhận xét tự động bài làm: tính số liệu bằng máy, mô hình chỉ viết lại chứng cứ. */
 import {
   EVAL_CFG,
+  EVAL_FRAMEWORKS,
   EVALUATION_SCHEMA,
   buildEvaluationPrompt,
   composeEvaluation,
@@ -1474,7 +1475,12 @@ export function createApp(options = {}) {
        không có key thì trả bản nhận xét dự phòng có chứng cứ để giáo viên vẫn dùng được. */
   app.get('/api/ai/evaluate/config', (_req, res) => {
     res.set('Cache-Control', 'public, max-age=300');
-    res.json({ bands: EVAL_CFG.bands, objectiveBands: EVAL_CFG.objectiveBands, limits: EVAL_CFG.limits });
+    res.json({
+      /* Bands theo cấp học: mỗi cấp dùng đúng thang của Thông tư tương ứng. */
+      frameworks: EVAL_FRAMEWORKS,
+      objectiveBands: EVAL_CFG.objectiveBands,
+      limits: EVAL_CFG.limits,
+    });
   });
 
   app.post('/api/ai/evaluate', (req, res) => withAiAuth(req, res, async ({ auth }) => {
@@ -1491,7 +1497,7 @@ export function createApp(options = {}) {
       return res.status(400).json({ error: 'Bài làm quá lớn để nhận xét trong một lượt; hãy chia nhỏ bài tập.' });
     }
     const limited = limitEvidence(payload);
-    const stats = workStats(limited.questions);
+    const stats = workStats(limited.questions, limited.framework);
     const prompt = buildEvaluationPrompt({ ...limited, stats });
     /* Chưa có key thì trả bản dự phòng thay vì chặn giáo viên. */
     let key = '';
@@ -1503,7 +1509,7 @@ export function createApp(options = {}) {
     }
     if (!key) {
       return res.json({
-        result: composeEvaluation({ ...limited, ai: evaluationFallbackAi(limited.questions, limited.objectives) }),
+        result: composeEvaluation({ ...limited, ai: evaluationFallbackAi(limited.questions, limited.objectives, limited.framework) }),
         engine: 'fallback',
         reason: 'Chưa lưu API key Gemini nên chưa gọi mô hình; nhận xét lấy từ chính các chứng cứ đã chấm.',
       });

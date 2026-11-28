@@ -137,6 +137,9 @@ function dbEvalPayload(kind, work, studentId, studentName, questions, objectives
       class_name: (dbClass() || {}).name || '',
     },
     student: { id: studentId || '', name: studentName || '' },
+    /* Khối lớp quyết định thang mức đánh giá: 1–5 dùng thang tiểu học (TT 27/2020),
+       6–12 dùng thang THCS/THPT (TT 22/2021). */
+    grade: Number((dbClass() || {}).grade) || null,
     objectives: (objectives || []).map((o) => ({
       id: o.id, code: o.code || '', description: o.description || '',
       lesson_title: (dbById((DB.data && DB.data.lessons) || [])[o.lesson_id] || {}).title || '',
@@ -344,7 +347,7 @@ function dbEvalPageView(d) {
       ${dbBtn(ic('grade', 15) + 'Bảng nhận xét theo lớp', 'go', { page: 'eval' }, 'light')}</div>
     <ul class="db-eval-rules">
       <li>${ic('target', 15)} Mục tiêu không có câu hỏi nào trong bài làm sẽ ghi “chưa đủ căn cứ”, không nhận xét suông.</li>
-      <li>${ic('check', 15)} Trạng thái <b>Hoàn thành tốt / Hoàn thành / Chưa hoàn thành</b> tính bằng điểm từng câu, không do mô hình tự quyết.</li>
+      <li>${ic('check', 15)} Mức đánh giá tính bằng điểm từng câu, không do mô hình tự quyết. Tên mức theo đúng cấp học: <b>tiểu học</b> dùng <b>Hoàn thành tốt / Hoàn thành / Chưa hoàn thành</b> (Thông tư 27/2020); <b>THCS–THPT</b> dùng <b>Tốt / Khá / Đạt / Chưa đạt</b> (Thông tư 22/2021, sửa đổi bởi Thông tư 89/2026).</li>
       <li>${ic('lock', 15)} Nhận xét gọi bằng API key Gemini trong Tài khoản của bạn; key được mã hoá ở máy chủ.</li>
     </ul>
   </section>`;
@@ -449,6 +452,26 @@ function dbEvalEmptyDraft(prep) {
   </section>`;
 }
 
+/* Tên khối đánh giá lấy từ máy chủ để luôn khớp cấp học (tiểu học: “Kết quả học tập” /
+   “Phẩm chất, năng lực”; THCS–THPT: “Kết quả học tập” / “Kết quả rèn luyện”). */
+function dbEvalLearningTitle(result) {
+  return (result && result.framework && result.framework.learning_title) || 'Học tập';
+}
+function dbEvalQualityTitle(result) {
+  return (result && result.framework && result.framework.quality_title) || 'Phẩm chất, năng lực';
+}
+
+/* Dòng ghi căn cứ pháp lý của thang mức đang dùng. */
+function dbEvalFrameworkNote(result) {
+  const fw = result && result.framework;
+  if (!fw || !fw.citation) return '';
+  return `<p class="db-eval-engine">${ic('info', 15)}
+    Mức “${h((result.stats || {}).band_label || '')}” và “${h((result.quality || {}).label || '')}”
+    gọi theo ${h(fw.citation)} (${h(fw.label || '')}), quy đổi từ điểm từng câu của bài làm này.
+    Các Thông tư xếp mức theo điểm trung bình môn học kì/cả năm; đây là gợi ý cho nhận xét,
+    không thay thế xếp loại chính thức của nhà trường.</p>`;
+}
+
 /* Khối hiển thị bản nháp/nhận xét đã lưu. */
 function dbEvalDraftView(result, prep) {
   const draft = DB_EVAL.draft || {};
@@ -458,13 +481,13 @@ function dbEvalDraftView(result, prep) {
   const objEdits = edited.objectives || {};
   const head = `<div class="db-eval-summary">
     ${dbRepStat({ icon: 'grade', label: 'Điểm bài làm', value: stats.score10 == null ? '—' : dbNum(stats.score10) + '/10', hint: `${dbNum(stats.score_total)}/${dbNum(stats.max_total)} điểm · ${stats.graded}/${stats.total} câu`, bar: stats.ratio == null ? null : stats.ratio * 100, tone: 'brand' })}
-    ${dbRepStat({ icon: 'check', label: 'Học tập', value: stats.band_label || '—', hint: 'Xếp loại theo điểm từng câu', tone: quality.tone === 'bad' ? 'need' : 'good' })}
-    ${dbRepStat({ icon: 'target', label: 'Phẩm chất, năng lực', value: quality.label || '—', hint: quality.reason || '', tone: quality.tone === 'bad' ? 'need' : 'good' })}
+    ${dbRepStat({ icon: 'check', label: dbEvalLearningTitle(result), value: stats.band_label || '—', hint: 'Xếp mức theo điểm từng câu', tone: quality.tone === 'bad' ? 'need' : 'good' })}
+    ${dbRepStat({ icon: 'target', label: dbEvalQualityTitle(result), value: quality.label || '—', hint: quality.reason || '', tone: quality.tone === 'bad' ? 'need' : 'good' })}
     ${dbRepStat({ icon: 'questions', label: 'Câu bỏ trống', value: stats.blank == null ? '—' : String(stats.blank), hint: `${stats.answered || 0} câu có trả lời`, tone: stats.blank > 0 ? 'need' : 'good' })}
   </div>
   <p class="db-eval-engine">${ic(draft.engine === 'gemini' ? 'spark' : 'info', 15)}
     ${draft.engine === 'gemini' ? `Nhận xét do mô hình ${h(draft.model || '')} viết từ chứng cứ; số liệu tính tại máy chủ.` : `Chưa gọi được mô hình (${h(draft.reason || 'chưa có API key')}). Câu nhận xét dựng từ chính chứng cứ đã chấm.`}
-  </p>`;
+  </p>${dbEvalFrameworkNote(result)}`;
   const objRows = (result.objectives || []).map((o) => {
     const edit = objEdits[o.objective_id] || {};
     const comment = edit.comment != null ? edit.comment : o.comment;
@@ -530,8 +553,8 @@ function dbEvalSavedView(saved, prep) {
       ${dbBtn(ic('spark', 15) + ' Tạo bản mới', 'evalRun', { kind: prep.kind, id: prep.work.id, student: prep.studentId }, 'light')}</div>
     <div class="db-eval-summary">
       ${dbRepStat({ icon: 'grade', label: 'Điểm bài làm', value: stats.score10 == null ? '—' : dbNum(stats.score10) + '/10', hint: `${dbNum(stats.score_total)}/${dbNum(stats.max_total)} điểm`, bar: stats.ratio == null ? null : stats.ratio * 100, tone: 'brand' })}
-      ${dbRepStat({ icon: 'check', label: 'Học tập', value: stats.band_label || '—', hint: 'Theo thang điểm của lớp', tone: 'good' })}
-      ${dbRepStat({ icon: 'target', label: 'Phẩm chất, năng lực', value: quality.label || '—', hint: quality.reason || '', tone: quality.tone === 'bad' ? 'need' : 'good' })}
+      ${dbRepStat({ icon: 'check', label: dbEvalLearningTitle(result), value: stats.band_label || '—', hint: 'Theo thang điểm của lớp', tone: 'good' })}
+      ${dbRepStat({ icon: 'target', label: dbEvalQualityTitle(result), value: quality.label || '—', hint: quality.reason || '', tone: quality.tone === 'bad' ? 'need' : 'good' })}
     </div>
     ${(result.objectives || []).map((o) => `<article class="db-eval-obj is-saved"><header><span class="db-code">${h(o.objective_code || '')}</span>
       <div><b>${h(o.objective_description || '')}</b></div>

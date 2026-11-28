@@ -46,6 +46,8 @@ function dbEvalStudentPanel(record) {
   const r = record.result;
   const stats = r.stats || {};
   const quality = r.quality || {};
+  /* Khối tên mức do máy chủ trả về; bản ghi cũ chưa có thì dùng nhãn trung tính. */
+  const fw = r.framework || {};
   const objectives = (r.objectives || []).filter((o) => o && o.comment);
   const noEvidence = (r.no_evidence || []).filter((o) => o && o.comment);
   const strengths = (r.strengths || []).filter(Boolean);
@@ -56,7 +58,7 @@ function dbEvalStudentPanel(record) {
 
   const objCards = objectives.map((o) => {
     const title = o.objective_code ? `${h(o.objective_code)} · ${h(o.objective_description || '')}` : h(o.objective_description || 'Nội dung học tập');
-    const band = o.band_label ? `<span class="pill ${dbEvalToneClass(o.band_label === 'Tốt' ? 'good' : o.band_label === 'Cần cố gắng' ? 'bad' : 'prog')}">${h(o.band_label)}</span>` : '';
+    const band = o.band_label ? `<span class="pill ${dbEvalToneClass(o.band_label === 'Nắm vững' ? 'good' : o.band_label === 'Còn yếu' ? 'bad' : 'prog')}">${h(o.band_label)}</span>` : '';
     const ev = (o.evidence || []).filter(Boolean);
     return `<article class="db-eval-obj is-saved">
       <header><div><b>${title}</b>${o.lesson_title ? `<small class="muted">${h(o.lesson_title)}</small>` : ''}</div>
@@ -76,8 +78,8 @@ function dbEvalStudentPanel(record) {
     </div>
     <div class="db-eval-summary">
       <div class="db-rep-stat"><span>Điểm bài làm</span><b>${scoreText}</b><small class="muted">${stats.graded != null ? `${stats.graded}/${stats.total} câu đã chấm` : ''}</small></div>
-      <div class="db-rep-stat"><span>Học tập</span><b>${stats.band_label ? `<span class="pill ${learningTone}">${h(stats.band_label)}</span>` : '—'}</b><small class="muted">tính từ điểm từng câu</small></div>
-      <div class="db-rep-stat"><span>Phẩm chất, năng lực</span><b>${quality.label ? `<span class="pill ${dbEvalToneClass(quality.tone)}">${h(quality.label)}</span>` : '—'}</b><small class="muted">${h(quality.reason || '')}</small></div>
+      <div class="db-rep-stat"><span>${h(fw.learning_title || 'Học tập')}</span><b>${stats.band_label ? `<span class="pill ${learningTone}">${h(stats.band_label)}</span>` : '—'}</b><small class="muted">tính từ điểm từng câu</small></div>
+      <div class="db-rep-stat"><span>${h(fw.quality_title || 'Phẩm chất, năng lực')}</span><b>${quality.label ? `<span class="pill ${dbEvalToneClass(quality.tone)}">${h(quality.label)}</span>` : '—'}</b><small class="muted">${h(quality.reason || '')}</small></div>
     </div>
     ${strengths.length || improvements.length ? `<div class="db-eval-two">
       <div><h3>${ic('check', 15)} Em làm tốt</h3><ul class="db-eval-bullets">${strengths.length ? strengths.map((s) => `<li>${h(s)}</li>`).join('') : '<li class="muted">Chưa có điểm mạnh nào được ghi nhận riêng.</li>'}</ul></div>
@@ -87,7 +89,7 @@ function dbEvalStudentPanel(record) {
     ${r.summary ? `<div class="db-prose db-eval-summary-text"><b>Tóm lại:</b> ${h(r.summary)}</div>` : ''}
     ${noEvidence.length ? `<details class="db-eval-fold"><summary>Nội dung chưa đủ căn cứ để nhận xét (${noEvidence.length})</summary>
       <ul class="db-eval-bullets">${noEvidence.map((o) => `<li>${h(o.objective_code ? o.objective_code + ' · ' : '')}${h(o.comment)}</li>`).join('')}</ul></details>` : ''}
-    <p class="muted db-eval-engine">${ic('info', 14)} Điểm và xếp loại do hệ thống tính từ điểm từng câu đã chấm; phần chữ do trợ lý AI soạn từ đúng các căn cứ trên và được giáo viên duyệt trước khi hiển thị.</p>
+    <p class="muted db-eval-engine">${ic('info', 14)} Điểm và mức đánh giá do hệ thống tính từ điểm từng câu đã chấm; phần chữ do trợ lý AI soạn từ đúng các căn cứ trên và được giáo viên duyệt trước khi hiển thị.${fw.citation ? ` Mức đánh giá gọi theo <b>${h(fw.citation)}</b>; nhận xét này là gợi ý của giáo viên cho bài làm, không thay thế xếp loại học kì/cả năm của nhà trường.` : ''}</p>
   </section>`;
 }
 

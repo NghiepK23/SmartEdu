@@ -165,7 +165,8 @@ Hệ thống có **2 đối tượng người dùng chính** phân biệt bằng
 | FR-26 | Lịch & việc cần làm tự động theo hạn nộp và trạng thái chấm | Giáo viên, Học sinh |
 | FR-27 | Thùng rác: xóa mềm, khôi phục, xóa vĩnh viễn; xem lịch sử chỉnh sửa nội dung | Giáo viên |
 | FR-28 | Xem lịch sử chơi trò chơi của lớp | Giáo viên |
-| FR-29 | Nhận xét tự động bài làm bằng AI: mỗi câu nhận xét phải dẫn chứng cứ (mã câu hỏi hoặc mục tiêu); trạng thái học tập/phẩm chất tính bằng điểm từng câu; câu chung chung hoặc số liệu không có trong bài chấm bị loại ở máy chủ; dùng API key Gemini của giáo viên | Giáo viên |
+| FR-29 | Nhận xét tự động bài làm bằng AI: mỗi câu nhận xét phải dẫn chứng cứ (mã câu hỏi hoặc mục tiêu); mức học tập/phẩm chất tính bằng điểm từng câu; câu chung chung hoặc số liệu không có trong bài chấm bị loại ở máy chủ; dùng API key Gemini của giáo viên | Giáo viên |
+| FR-32 | Tên gọi mức đánh giá theo đúng cấp học, không dùng lẫn thang: khối 1–5 dùng Hoàn thành tốt / Hoàn thành / Chưa hoàn thành và phẩm chất Tốt / Đạt / Cần cố gắng (Thông tư 27/2020/TT-BGDĐT); khối 6–12 dùng Tốt / Khá / Đạt / Chưa đạt cho cả kết quả học tập và kết quả rèn luyện (Thông tư 22/2021/TT-BGDĐT, giữ nguyên theo Thông tư 89/2026/TT-BGDĐT). Giao diện ghi rõ căn cứ pháp lý và nêu rõ mức là gợi ý cho bài làm, không thay xếp loại học kì/cả năm | Giáo viên, Học sinh |
 | FR-30 | Bảng nhận xét theo lớp đúng mẫu nhà trường (STT, họ tên + mã HS, học tập, phẩm chất/năng lực, nhận xét); xuất Excel và Word | Giáo viên |
 | FR-31 | Học sinh xem nhận xét bài làm của chính mình (bài tập và bài kiểm tra): điểm, trạng thái học tập/phẩm chất kèm lý do, điều làm tốt/cần cố gắng, nhận xét từng mục tiêu kèm chứng cứ; chỉ bản đã duyệt, có nhãn báo trong danh sách | Học sinh |
 

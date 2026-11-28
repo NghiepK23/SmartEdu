@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   EVAL_CFG,
+  EVAL_FRAMEWORKS,
   composeEvaluation,
   evalBand,
+  evalFramework,
   evidenceContext,
   qualityLabel,
   sanitizeEvaluation,
@@ -25,15 +27,54 @@ const Q = (over) => ({
 const OBJ1 = { id: 'o1', code: 'MT1', description: 'Hiểu khái niệm biến', lesson_title: 'Bài 3' };
 const OBJ2 = { id: 'o2', code: 'MT2', description: 'Vận dụng cấu trúc rẽ nhánh', lesson_title: 'Bài 4' };
 
-test('Dải xếp loại: ngưỡng công khai, đúng biên', () => {
-  assert.deepEqual(EVAL_CFG.bands.map((b) => b.label), ['Hoàn thành tốt', 'Hoàn thành', 'Chưa hoàn thành']);
-  assert.equal(evalBand(1).code, 'EXCELLENT');
-  assert.equal(evalBand(0.85).code, 'EXCELLENT', 'biên dưới của Hoàn thành tốt');
-  assert.equal(evalBand(0.849).code, 'PASS');
-  assert.equal(evalBand(0.5).code, 'PASS');
-  assert.equal(evalBand(0.499).code, 'BELOW');
-  assert.equal(evalBand(0).code, 'BELOW');
-  assert.equal(evalBand(null), null, 'không có điểm thì không xếp loại');
+test('Tiểu học (TT 27/2020): học tập Hoàn thành tốt/Hoàn thành/Chưa hoàn thành', () => {
+  const fw = EVAL_FRAMEWORKS.primary;
+  assert.deepEqual(fw.learning.map((b) => b.label), ['Hoàn thành tốt', 'Hoàn thành', 'Chưa hoàn thành']);
+  assert.deepEqual(fw.quality.map((b) => b.label), ['Tốt', 'Đạt', 'Cần cố gắng']);
+  assert.equal(evalBand(1, fw).code, 'HTT');
+  assert.equal(evalBand(0.85, fw).code, 'HTT', 'biên dưới của Hoàn thành tốt');
+  assert.equal(evalBand(0.849, fw).code, 'HT');
+  assert.equal(evalBand(0.5, fw).code, 'HT');
+  assert.equal(evalBand(0.499, fw).code, 'CHT');
+  assert.equal(evalBand(0, fw).code, 'CHT');
+  assert.equal(evalBand(null, fw), null, 'không có điểm thì không xếp loại');
+});
+
+test('THCS–THPT (TT 22/2021): học tập Tốt/Khá/Đạt/Chưa đạt — KHÔNG dùng thang tiểu học', () => {
+  const fw = EVAL_FRAMEWORKS.secondary;
+  assert.deepEqual(fw.learning.map((b) => b.label), ['Tốt', 'Khá', 'Đạt', 'Chưa đạt']);
+  assert.deepEqual(fw.quality.map((b) => b.label), ['Tốt', 'Khá', 'Đạt', 'Chưa đạt']);
+  assert.equal(fw.citation, 'Thông tư 22/2021/TT-BGDĐT');
+  assert.equal(evalBand(1, fw).label, 'Tốt');
+  assert.equal(evalBand(0.85, fw).label, 'Tốt', 'biên dưới của mức Tốt');
+  assert.equal(evalBand(0.849, fw).label, 'Khá');
+  assert.equal(evalBand(0.65, fw).label, 'Khá', 'biên dưới của mức Khá');
+  assert.equal(evalBand(0.649, fw).label, 'Đạt');
+  assert.equal(evalBand(0.5, fw).label, 'Đạt');
+  assert.equal(evalBand(0.499, fw).label, 'Chưa đạt');
+  assert.equal(evalBand(0, fw).label, 'Chưa đạt');
+  /* Tuyệt đối không được trả tên mức của tiểu học cho một lớp THCS/THPT. */
+  for (const ratio of [1, 0.9, 0.65, 0.5, 0.2, 0]) {
+    const label = evalBand(ratio, fw).label;
+    assert.ok(!/Hoàn thành/.test(label), `lớp 6–12 không dùng “${label}”`);
+  }
+});
+
+test('Cấp học suy từ khối lớp: 1–5 tiểu học, 6–12 THCS/THPT, mặc định THCS/THPT', () => {
+  assert.equal(evalFramework(1).key, 'primary');
+  assert.equal(evalFramework(5).key, 'primary');
+  assert.equal(evalFramework(6).key, 'secondary');
+  assert.equal(evalFramework(10).key, 'secondary');
+  assert.equal(evalFramework(12).key, 'secondary');
+  assert.equal(evalFramework(null).key, 'secondary', 'thiếu khối lớp thì không mặc định về tiểu học');
+  assert.equal(evalFramework('').key, 'secondary');
+  assert.equal(evalFramework(0).key, 'secondary');
+  /* Thông tư 89/2026 chỉ sửa học bạ số, đề chung, kiểm tra trên máy tính, đánh giá lại —
+     không đổi tên mức, nên thang của TT 27/2020 và TT 22/2021 vẫn giữ nguyên. */
+  assert.equal(EVAL_FRAMEWORKS.primary.citation, 'Thông tư 27/2020/TT-BGDĐT');
+  assert.equal(EVAL_FRAMEWORKS.secondary.citation, 'Thông tư 22/2021/TT-BGDĐT');
+  assert.equal(EVAL_FRAMEWORKS.secondary.learning.length, 4, 'THCS–THPT có bốn mức');
+  assert.equal(EVAL_FRAMEWORKS.primary.learning.length, 3, 'tiểu học có ba mức');
 });
 
 test('workStats: chưa chấm không bị coi là 0 điểm', () => {
@@ -61,8 +102,8 @@ test('Phẩm chất, năng lực: hạ một bậc khi bỏ trống nhiều câu
     Q({ id: 'a', score: 1, answer: 0 }), Q({ id: 'b', score: 1, answer: 0 }), Q({ id: 'c', score: 1, answer: 0 }),
     Q({ id: 'd', score: 0, answer: null }), Q({ id: 'e', score: 0, answer: null }),
   ]);
-  assert.equal(borderline.band, 'PASS', 'điểm số 3/5 = Hoàn thành');
-  assert.equal(qualityLabel(borderline).code, 'PASS', 'đúng ngưỡng 60% thì chưa hạ bậc');
+  assert.equal(borderline.band, 'DAT', 'điểm số 3/5 = 60% → mức Đạt (TT 22/2021)');
+  assert.equal(qualityLabel(borderline).code, 'Q_DAT', 'đúng ngưỡng 60% thì chưa hạ bậc');
 
   const un = workStats([
     Q({ id: 'a', score: 1, answer: 0 }), Q({ id: 'b', score: 1, answer: 0 }), Q({ id: 'c', score: 1, answer: 0 }),
@@ -72,14 +113,20 @@ test('Phẩm chất, năng lực: hạ một bậc khi bỏ trống nhiều câu
   /* 3/6 điểm = 50% → mức kiến thức “Hoàn thành”; chuyên cần 3/6 = 50% < 60% → phẩm chất hạ xuống
      “Cần cố gắng”. Đây chính là quy tắc “điểm khá nhưng lười làm bài” mà giáo viên cần thấy. */
   assert.equal(un.completion, 0.5, 'chuyên cần dưới ngưỡng');
-  assert.equal(un.band, 'PASS', 'điểm số vẫn ở mức Hoàn thành');
+  assert.equal(un.band, 'DAT', 'điểm số vẫn ở mức Đạt');
   const q = qualityLabel(un);
-  assert.equal(q.code, 'BELOW', 'chuyên cần kém nên hạ một bậc');
-  assert.equal(q.label, 'Cần cố gắng');
+  assert.equal(q.code, 'Q_CDAT', 'chuyên cần kém nên hạ một bậc');
+  assert.equal(q.label, 'Chưa đạt');
   assert.match(q.reason, /bỏ trống/);
 
   const full = qualityLabel(workStats([Q({ id: 'a', score: 1, max_score: 1 })]));
   assert.equal(full.label, 'Tốt');
+  /* Tiểu học dùng thang ba mức cho phẩm chất. */
+  assert.equal(qualityLabel(workStats([Q({ id: 'a', score: 1 })]), EVAL_FRAMEWORKS.primary).label, 'Tốt');
+  const primaryUn = qualityLabel(workStats([
+    Q({ id: 'a', score: 1, answer: 0 }), Q({ id: 'b', score: 0, answer: null }),
+  ]), EVAL_FRAMEWORKS.primary);
+  assert.equal(primaryUn.label, 'Cần cố gắng', 'tiểu học: hạ bậc xuống Cần cố gắng, không phải Chưa đạt');
   const none = qualityLabel(workStats([Q({ id: 'a', score: null })]));
   assert.equal(none.code, 'NONE');
   assert.equal(none.label, 'Chưa có căn cứ');
@@ -169,7 +216,12 @@ test('composeEvaluation: số liệu máy tính + mục tiêu chưa có câu ghi
   assert.equal(result.stats.total, 2);
   assert.equal(result.stats.graded, 2);
   assert.equal(result.stats.score_total, 1);
-  assert.equal(result.stats.band, 'PASS');
+  /* Lớp 10A1 là THCS/THPT: 1/2 điểm = 50% → mức Đạt, không phải “Hoàn thành” của tiểu học. */
+  assert.equal(result.stats.band, 'DAT');
+  assert.equal(result.stats.band_label, 'Đạt');
+  assert.equal(result.framework.key, 'secondary');
+  assert.equal(result.framework.citation, 'Thông tư 22/2021/TT-BGDĐT');
+  assert.equal(result.framework.quality_title, 'Kết quả rèn luyện');
   /* Mô hình không trả gì → vẫn có câu dự phòng cho mục tiêu có căn cứ. */
   assert.ok(result.objectives.some((o) => o.objective_id === 'o1' && o.comment), 'mục tiêu có căn cứ phải có nhận xét');
   /* Mục tiêu o3 không có câu nào → ghi rõ chưa đủ căn cứ, không bịa. */
@@ -211,6 +263,6 @@ test('composeEvaluation: mô hình bịa số liệu thì câu đó không xuấ
   assert.equal(/7\/8/.test(visible), false, 'số liệu bịa không được lọt vào câu nhận xét');
   assert.ok(result.rejected.some((r) => /7\/8/.test(r.text)), 'câu bị loại phải được ghi lại đầy đủ để kiểm tra');
   assert.equal(result.stats.score10, 0);
-  assert.equal(result.stats.band, 'BELOW');
-  assert.equal(result.stats.band_label, 'Chưa hoàn thành');
+  assert.equal(result.stats.band, 'CDAT');
+  assert.equal(result.stats.band_label, 'Chưa đạt', 'lớp 10 dùng mức “Chưa đạt”, không dùng “Chưa hoàn thành”');
 });

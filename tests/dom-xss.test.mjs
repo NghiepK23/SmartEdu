@@ -2256,6 +2256,49 @@ test('Học sinh thấy nhận xét của lượt làm bài kiểm tra, và danh
   assert.match(listHtml, /Đã có nhận xét/);
 });
 
+test('Nhận xét hiển thị đúng thang mức của từng cấp học và dẫn đúng Thông tư', async () => {
+  const { evalExpr } = createDomTestContext();
+  const make = (fw, bandLabel, qualityLabel) => ({
+    framework: fw,
+    stats: { total: 2, graded: 2, answered: 1, blank: 1, ungraded: 0, max_total: 2, score_total: 1, score10: 5, ratio: 0.5, completion: 0.5, band: 'X', band_label: bandLabel },
+    quality: { code: 'Q', label: qualityLabel, tone: 'bad', reason: 'Điểm đạt 0,5, nhưng còn 1/2 câu bỏ trống nên hạ một bậc.' },
+    objectives: [{ objective_id: 'o1', objective_code: 'MT1', objective_description: 'Hiểu biến', comment: 'Câu 1 (MT1) đạt 1/1 điểm.', evidence: [], band_label: 'Nắm vững' }],
+    strengths: ['Câu 1 (MT1) đạt 1/1 điểm.'], improvements: [], summary: '', no_evidence: [],
+  });
+  const render = (result) => evalExpr(`dbEvalStudentPanel({ id: 's', ref_id: 's', approved: true, result: ${JSON.stringify(result)} })`);
+  const dump = (out) => parseHTML(`<div id="p">${out}</div>`).document.getElementById('p');
+
+  /* Tiểu học — Thông tư 27/2020: ba mức học tập, phẩm chất Tốt/Đạt/Cần cố gắng. */
+  const primary = dump(render(make(
+    { key: 'primary', label: 'Tiểu học', citation: 'Thông tư 27/2020/TT-BGDĐT', learning_title: 'Kết quả học tập', quality_title: 'Phẩm chất, năng lực' },
+    'Hoàn thành', 'Cần cố gắng')));
+  assert.deepEqual([...primary.querySelectorAll('.db-rep-stat > span')].map((x) => x.textContent.trim()),
+    ['Điểm bài làm', 'Kết quả học tập', 'Phẩm chất, năng lực']);
+  assert.match(primary.textContent, /Hoàn thành/);
+  assert.match(primary.textContent, /Thông tư 27\/2020\/TT-BGDĐT/);
+
+  /* THCS–THPT — Thông tư 22/2021: bốn mức, khối rèn luyện đổi tên. */
+  const secondary = dump(render(make(
+    { key: 'secondary', label: 'THCS & THPT', citation: 'Thông tư 22/2021/TT-BGDĐT', learning_title: 'Kết quả học tập', quality_title: 'Kết quả rèn luyện' },
+    'Đạt', 'Chưa đạt')));
+  assert.deepEqual([...secondary.querySelectorAll('.db-rep-stat > span')].map((x) => x.textContent.trim()),
+    ['Điểm bài làm', 'Kết quả học tập', 'Kết quả rèn luyện']);
+  assert.match(secondary.textContent, /Đạt/);
+  assert.match(secondary.textContent, /Chưa đạt/);
+  assert.match(secondary.textContent, /Thông tư 22\/2021\/TT-BGDĐT/);
+  assert.doesNotMatch(secondary.textContent, /Hoàn thành/, 'lớp 6–12 không dùng tên mức của tiểu học');
+
+  /* Câu ghi chú phải nói rõ đây là gợi ý cho bài làm, không thay xếp loại học kì/cả năm. */
+  assert.match(secondary.textContent, /không thay thế xếp loại/);
+  assert.match(primary.textContent, /không thay thế xếp loại/);
+
+  /* Bản ghi cũ chưa có khối framework vẫn hiển thị được, nhãn trung tính, không bịa Thông tư. */
+  const legacy = dump(render({ ...make(undefined, 'Hoàn thành tốt', 'Tốt'), framework: undefined }));
+  assert.deepEqual([...legacy.querySelectorAll('.db-rep-stat > span')].map((x) => x.textContent.trim()),
+    ['Điểm bài làm', 'Học tập', 'Phẩm chất, năng lực']);
+  assert.doesNotMatch(legacy.textContent, /Thông tư/, 'không tự bịa căn cứ pháp lý khi bản ghi chưa có');
+});
+
 test('Nhận xét của học sinh: chỉ lấy bản của mình, chỉ bản đã duyệt, không lộ của bạn khác', async () => {
   const { evalExpr } = createDomTestContext();
   const result = (title) => ({

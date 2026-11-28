@@ -69,15 +69,23 @@ function dbEvalBoardRows(d) {
 /* Màu nhãn đúng mẫu giấy: Học tập xanh lá / xanh dương / đỏ; Phẩm chất xanh lá / xanh dương / cam.
    Chỉ dựa trên nhãn đã tính bằng số ở máy chủ, không tự suy diễn thêm. */
 function dbEvalLearningTone(label) {
+  /* Tiểu học (TT 27/2020) … */
   if (/^Hoàn thành tốt$/i.test(label)) return 'good';
   if (/^Hoàn thành$/i.test(label)) return 'prog';
   if (/^Chưa hoàn thành$/i.test(label)) return 'bad';
+  /* … và THCS–THPT (TT 22/2021): Tốt / Khá / Đạt / Chưa đạt. */
+  if (/^Tốt$/i.test(label)) return 'good';
+  if (/^Khá$/i.test(label)) return 'prog';
+  if (/^Đạt$/i.test(label)) return 'plain';
+  if (/^Chưa đạt$/i.test(label)) return 'bad';
   return 'plain';
 }
 function dbEvalQualityTone(label) {
   if (/^Tốt$/i.test(label)) return 'good';
+  if (/^Khá$/i.test(label)) return 'prog';
   if (/^Đạt$/i.test(label)) return 'prog';
   if (/^Cần cố gắng$/i.test(label)) return 'need';
+  if (/^Chưa đạt$/i.test(label)) return 'need';
   return 'plain';
 }
 
@@ -125,6 +133,10 @@ function dbEvalBoardView(d) {
       <tbody>${body.join('')}</tbody></table></div>` : dbEmpty('Lớp chưa có học sinh.')}
     <p class="muted db-evboard-note">${ic('info', 14)} Cột “Học tập” và “Phẩm chất, năng lực” tính bằng điểm từng câu đã chấm của bài làm gần nhất;
       cột “Nhận xét” chỉ chứa các câu đã duyệt và có dẫn chiếu căn cứ. Học sinh chưa được duyệt nhận xét được để trống thay vì ghi lời chung.</p>
+    <p class="muted db-evboard-note">${ic('info', 14)} Tên mức đọc theo cấp học của lớp: khối 1–5 dùng
+      <b>Hoàn thành tốt / Hoàn thành / Chưa hoàn thành</b> và <b>Tốt / Đạt / Cần cố gắng</b> (Thông tư 27/2020/TT-BGDĐT);
+      khối 6–12 dùng <b>Tốt / Khá / Đạt / Chưa đạt</b> (Thông tư 22/2021/TT-BGDĐT). Ô nào chưa có nhận xét đã duyệt
+      thì không xếp mức. Mức ở đây gắn với từng bài làm, không thay thế xếp loại học kì/cả năm của nhà trường.</p>
   </section>`;
 }
 

@@ -284,9 +284,20 @@ Lưu ý bảo mật của backend:
 - **Lịch & việc cần làm** tự động chốt theo hạn nộp và trạng thái chấm.
 - **Báo cáo tiến bộ**: tổng hợp + chi tiết từng học sinh, xuất **Excel** (kể cả sheet
   Bảng điểm), **Word** và **in báo cáo** (bản in đã tối ưu cho máy in).
-- **Nhận xét tự động bài làm** (bài tập và bài kiểm tra): máy chủ tính trạng thái
-  *Hoàn thành tốt / Hoàn thành / Chưa hoàn thành* và *Tốt / Đạt / Cần cố gắng* **bằng điểm
-  từng câu đã chấm** — mô hình chỉ diễn đạt lại chứng cứ thành câu văn. Mỗi câu nhận xét phải
+- **Nhận xét tự động bài làm** (bài tập và bài kiểm tra): máy chủ tính mức đánh giá **bằng điểm
+  từng câu đã chấm** — mô hình chỉ diễn đạt lại chứng cứ thành câu văn. Tên mức theo đúng cấp học
+  của lớp (suy từ khối lớp, xem `EVAL_FRAMEWORKS` trong `server-evaluation.js`):
+
+  | Cấp | Kết quả học tập | Phẩm chất / rèn luyện | Căn cứ |
+  |---|---|---|---|
+  | Tiểu học (khối 1–5) | Hoàn thành tốt · Hoàn thành · Chưa hoàn thành | Tốt · Đạt · Cần cố gắng | Thông tư 27/2020/TT-BGDĐT |
+  | THCS–THPT (khối 6–12) | Tốt · Khá · Đạt · Chưa đạt | Tốt · Khá · Đạt · Chưa đạt | Thông tư 22/2021/TT-BGDĐT |
+
+  Thông tư 89/2026/TT-BGDĐT (hiệu lực 01/12/2026) sửa đổi hai Thông tư trên về học bạ số, đề kiểm
+  tra chung lớp 5/9/12, kiểm tra trên máy tính và đánh giá lại trong hè — **không đổi tên mức**,
+  nên bảng trên giữ nguyên. Ngưỡng quy đổi một bài làm về một mức là quy ước nội bộ của EducMind;
+  giao diện luôn ghi rõ mức chỉ là **gợi ý cho nhận xét bài làm**, không thay thế việc xếp loại
+  theo điểm trung bình môn học kì/cả năm của nhà trường. Mỗi câu nhận xét phải
   dẫn mã câu hỏi hoặc mục tiêu và mọi con số phải có trong bài chấm; câu chung chung, câu nêu
   số liệu không tồn tại bị **lọc bỏ ở máy chủ** (ghi lại lý do) trước khi giáo viên duyệt.
   Mục tiêu không có câu nào được chấm sẽ ghi *“chưa đủ căn cứ”* thay vì bịa nhận xét.
@@ -296,7 +307,8 @@ Lưu ý bảo mật của backend:
   *“Đã có nhận xét”*. Bản chưa duyệt hoặc chưa có kết quả không hiện gì; nhận xét của bạn khác bị Rules chặn.
   Gọi mô hình bằng **API key Gemini của chính giáo viên**; chưa có key hoặc mô hình lỗi vẫn
   trả nhận xét dự phòng có số liệu. Kết quả duyệt được lưu ở `work_evaluations`.
-- **Bảng nhận xét theo lớp**: bảng *STT · Họ và tên · Học tập · Phẩm chất, năng lực · Nhận xét*
+- **Bảng nhận xét theo lớp**: bảng *STT · Họ và tên · Kết quả học tập · Kết quả rèn luyện · Nhận xét*
+  (tiêu đề cột đổi theo cấp học: tiểu học là *Học tập · Phẩm chất, năng lực*)
   đúng mẫu nhà trường (mã HS1001…, dòng tiêu đề xanh “NHẬN XÉT HỌC SINH · LỚP … | CHUNG CÁC MÔN HỌC”),
   mỗi em lấy bản đã duyệt mới nhất, em chưa duyệt để trống thay vì nhận xét chung;
   xuất **Excel** và **Word** theo đúng bố cục bảng.

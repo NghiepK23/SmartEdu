@@ -43,6 +43,8 @@ function makeIdToken(projectId, uid = 'teacher-1', email = 'gv@edu.vn') {
    để mọi con số trong nhận xét đều có vật chứng cụ thể. */
 const WORK = {
   work: { kind: 'assignment', id: 'asg-1', title: 'Bài tập Tin học 10 - Tuần 3', subject: 'Tin học', class_name: '10A1' },
+  /* Lớp 10 → máy chủ áp thang THCS/THPT (Thông tư 22/2021): Tốt / Khá / Đạt / Chưa đạt. */
+  grade: 10,
   student: { id: 'stu-1', name: 'Nguyễn Văn An' },
   objectives: [
     { id: 'obj-1', code: 'MT1', description: 'Hiểu khái niệm biến và kiểu dữ liệu', lesson_title: 'Bài 3: Biến' },
@@ -162,11 +164,14 @@ test('Nhận xét tự động: câu không có chứng cứ bị loại, câu c
       assert.equal(result.stats.blank, 1, 'câu 2 bỏ trống');
       assert.equal(result.stats.score_total, 1);
       assert.equal(result.stats.max_total, 2);
-      /* Điểm 1/2 = 50% → “Hoàn thành”, nhưng bỏ trống 1/2 câu đã chấm nên phẩm chất hạ một bậc.
-         Hai trạng thái này được tính bằng số, không do mô hình quyết. */
-      assert.equal(result.stats.band, 'PASS');
-      assert.equal(result.stats.band_label, 'Hoàn thành');
-      assert.equal(result.quality.label, 'Cần cố gắng');
+      /* Điểm 1/2 = 50% → “Đạt” (lớp 10 dùng thang THCS/THPT), nhưng bỏ trống 1/2 câu đã chấm
+         nên kết quả rèn luyện hạ một bậc xuống “Chưa đạt”. Cả hai tính bằng số, không do mô hình quyết. */
+      assert.equal(result.framework.key, 'secondary');
+      assert.equal(result.framework.citation, 'Thông tư 22/2021/TT-BGDĐT');
+      assert.equal(result.stats.band, 'DAT');
+      assert.equal(result.stats.band_label, 'Đạt');
+      assert.equal(result.quality.label, 'Chưa đạt');
+      assert.ok(!/Hoàn thành/.test(result.stats.band_label), 'không trả tên mức của tiểu học cho lớp 10');
       /* Nhận xét luôn nêu mã câu/mục tiêu, không có câu chung chung. */
       assert.ok(result.objectives.length >= 1, 'phải có nhận xét theo mục tiêu');
       for (const o of result.objectives) {
@@ -291,9 +296,50 @@ test('Nhận xét tự động: cấu hình dải điểm công khai cho giao di
     const res = await call('/api/ai/evaluate/config', 'GET', {});
     assert.equal(res.status, 200, res.body);
     const cfg = JSON.parse(res.body);
-    assert.ok(Array.isArray(cfg.bands) && cfg.bands.length >= 3, 'phải có các dải xếp loại');
-    assert.deepEqual(cfg.bands.map((b) => b.label), ['Hoàn thành tốt', 'Hoàn thành', 'Chưa hoàn thành']);
+    assert.ok(cfg.frameworks && cfg.frameworks.primary && cfg.frameworks.secondary, 'phải có thang của cả hai cấp học');
+    assert.deepEqual(cfg.frameworks.primary.learning.map((b) => b.label),
+      ['Hoàn thành tốt', 'Hoàn thành', 'Chưa hoàn thành'], 'tiểu học — Thông tư 27/2020');
+    assert.deepEqual(cfg.frameworks.primary.quality.map((b) => b.label), ['Tốt', 'Đạt', 'Cần cố gắng']);
+    assert.deepEqual(cfg.frameworks.secondary.learning.map((b) => b.label),
+      ['Tốt', 'Khá', 'Đạt', 'Chưa đạt'], 'THCS–THPT — Thông tư 22/2021');
+    assert.deepEqual(cfg.frameworks.secondary.quality.map((b) => b.label), ['Tốt', 'Khá', 'Đạt', 'Chưa đạt']);
+    assert.equal(cfg.frameworks.primary.citation, 'Thông tư 27/2020/TT-BGDĐT');
+    assert.equal(cfg.frameworks.secondary.citation, 'Thông tư 22/2021/TT-BGDĐT');
     assert.ok(cfg.limits && cfg.limits.answerChars > 0);
+  });
+});
+
+test('Nhận xét tự động: cùng một bài làm, khối 4 và khối 10 ra hai thang mức khác nhau', async () => {
+  await withServer(async (call) => {
+    const token = makeIdToken(readFirebaseConfig(ROOT).projectId);
+    const post = async (grade) => {
+      const res = await call('/api/ai/evaluate', 'POST', {
+        Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
+      }, JSON.stringify({ ...WORK, grade }));
+      assert.equal(res.status, 200, res.body);
+      return JSON.parse(res.body).result;
+    };
+
+    /* WORK: 1/2 điểm = 50%. Tiểu học → “Hoàn thành”/“Đạt”; lớp 10 → “Đạt”/“Chưa đạt”. */
+    const primary = await post(4);
+    const secondary = await post(10);
+    assert.equal(primary.framework.key, 'primary');
+    assert.equal(secondary.framework.key, 'secondary');
+    assert.equal(primary.framework.citation, 'Thông tư 27/2020/TT-BGDĐT');
+    assert.equal(secondary.framework.citation, 'Thông tư 22/2021/TT-BGDĐT');
+
+    /* Tiểu học chỉ có ba mức; THCS/THPT có bốn mức — không được lẫn tên. */
+    assert.ok(['Hoàn thành tốt', 'Hoàn thành', 'Chưa hoàn thành'].includes(primary.stats.band_label), primary.stats.band_label);
+    assert.ok(['Tốt', 'Khá', 'Đạt', 'Chưa đạt'].includes(secondary.stats.band_label), secondary.stats.band_label);
+    assert.ok(['Tốt', 'Đạt', 'Cần cố gắng'].includes(primary.quality.label), primary.quality.label);
+    assert.ok(['Tốt', 'Khá', 'Đạt', 'Chưa đạt'].includes(secondary.quality.label), secondary.quality.label);
+
+    /* Không truyền khối lớp thì KHÔNG mặc định về thang tiểu học. */
+    const res = await call('/api/ai/evaluate', 'POST', {
+      Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
+    }, JSON.stringify({ ...WORK, grade: undefined }));
+    assert.equal(res.status, 200, res.body);
+    assert.equal(JSON.parse(res.body).result.framework.key, 'secondary');
   });
 });
 
