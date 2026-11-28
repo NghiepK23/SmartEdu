@@ -1476,8 +1476,9 @@ export function createApp(options = {}) {
   app.get('/api/ai/evaluate/config', (_req, res) => {
     res.set('Cache-Control', 'public, max-age=300');
     res.json({
-      /* Bands theo cấp học: mỗi cấp dùng đúng thang của Thông tư tương ứng. */
+      /* Bands + quy ước điểm số theo cấp học: mỗi cấp dùng đúng thang của Thông tư tương ứng. */
       frameworks: EVAL_FRAMEWORKS,
+      note: EVAL_CFG.bandTuning.note,
       objectiveBands: EVAL_CFG.objectiveBands,
       limits: EVAL_CFG.limits,
     });

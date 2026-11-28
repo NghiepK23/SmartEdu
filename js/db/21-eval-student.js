@@ -40,6 +40,17 @@ async function dbEvalStudentLoad({ submissions = [], attempts = [] } = {}) {
 
 const dbEvalToneClass = (tone) => (tone === 'good' ? 'good' : tone === 'bad' ? 'need' : 'prog');
 
+/* Điểm thang 10 theo đúng quy định: giữ nguyên nếu là số nguyên, nếu có phần lẻ thì
+   đúng MỘT chữ số thập phân (TT 22/2021 Điều 5 với THCS–THPT; TT 27/2020 Điều 7d với
+   tiểu học — tiểu học chỉ dùng số nguyên). */
+function dbEvalScoreText(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '';
+  const rounded = Math.round(n * 10) / 10;
+  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  return text.replace('.', ',');
+}
+
 /* Khối nhận xét của học sinh. Dùng lại đúng các lớp CSS của trang giáo viên. */
 function dbEvalStudentPanel(record) {
   if (!dbEvalApproved(record)) return '';
@@ -53,8 +64,10 @@ function dbEvalStudentPanel(record) {
   const strengths = (r.strengths || []).filter(Boolean);
   const improvements = (r.improvements || []).filter(Boolean);
   const approvedAt = record.approved_at || record.created_at || '';
+  /* Điểm 0–10 do máy chủ tính sẵn: số nguyên hoặc một chữ số thập phân (TT 22/2021 Điều 5,
+     TT 27/2020 Điều 7d). Dùng thẳng giá trị đã làm tròn, không làm tròn lại ở giao diện. */
   const scoreText = stats.max_total ? `${dbNum(stats.score_total)}/${dbNum(stats.max_total)}` : '—';
-  const learningTone = stats.band === 'EXCELLENT' ? 'good' : stats.band === 'BELOW' ? 'need' : 'prog';
+  const learningTone = dbEvalToneClass(stats.tone);
 
   const objCards = objectives.map((o) => {
     const title = o.objective_code ? `${h(o.objective_code)} · ${h(o.objective_description || '')}` : h(o.objective_description || 'Nội dung học tập');
@@ -62,7 +75,7 @@ function dbEvalStudentPanel(record) {
     const ev = (o.evidence || []).filter(Boolean);
     return `<article class="db-eval-obj is-saved">
       <header><div><b>${title}</b>${o.lesson_title ? `<small class="muted">${h(o.lesson_title)}</small>` : ''}</div>
-        <div class="db-eval-obj-grade">${band}${o.score10 != null ? `<span class="muted">${dbNum(o.score10)}/10</span>` : ''}</div></header>
+        <div class="db-eval-obj-grade">${band}${o.score10 != null ? `<span class="muted">${dbEvalScoreText(o.score10)}/10</span>` : ''}</div></header>
       <p>${h(o.comment)}</p>
       ${o.suggestion ? `<p class="muted">${ic('target', 14)} Gợi ý: ${h(o.suggestion)}</p>` : ''}
       ${ev.length ? `<details class="db-eval-evidence"><summary>${ic('list', 14)} Căn cứ từ bài làm của em (${ev.length})</summary>

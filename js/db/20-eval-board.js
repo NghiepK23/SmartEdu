@@ -89,11 +89,18 @@ function dbEvalQualityTone(label) {
   return 'plain';
 }
 
-/* Màu nhãn theo chữ: tái dùng bảng màu của hệ thống, không dùng ảnh/emoji. */
+/* Màu nhãn theo chữ: tái dùng bảng màu của hệ thống, không dùng ảnh/emoji.
+   So khớp nguyên nhãn — không dùng regex lỏng vì “Khá” và “Đạt” đều chứa “đạt”/“á”
+   nên sẽ bị nhầm màu nếu chỉ soi chuỗi con. */
 function dbEvalToneOf(label) {
   if (!label) return 'plain';
-  if (/tốt|đạt$/i.test(label) && !/chưa|chưa hoàn thành/i.test(label)) return 'good';
-  if (/chưa|cần|yếu/i.test(label)) return 'bad';
+  const good = ['Hoàn thành tốt', 'Tốt', 'Nắm vững'];
+  const bad = ['Chưa hoàn thành', 'Chưa đạt', 'Cần cố gắng', 'Còn yếu'];
+  const mid = ['Hoàn thành', 'Khá', 'Đạt', 'Đạt một phần'];
+  const clean = String(label).trim();
+  if (good.some((x) => x.toLowerCase() === clean.toLowerCase())) return 'good';
+  if (bad.some((x) => x.toLowerCase() === clean.toLowerCase())) return 'bad';
+  if (mid.some((x) => x.toLowerCase() === clean.toLowerCase())) return 'plain';
   return 'plain';
 }
 

@@ -38,6 +38,9 @@ export const EVAL_FRAMEWORKS = {
     citation: 'Thông tư 27/2020/TT-BGDĐT',
     learning_title: 'Kết quả học tập',
     quality_title: 'Phẩm chất, năng lực',
+    /* TT 27/2020 Điều 7 khoản 1 điểm d: bài kiểm tra chấm theo thang điểm 10,
+       KHÔNG cho điểm thập phân; được chấm điểm 0 (bỏ quy định cấm điểm 0 của TT 22/2016). */
+    scoring: { min: 0, max: 10, decimals: 0, integer_only: true },
     learning: [
       { min: 0.85, code: 'HTT', label: 'Hoàn thành tốt', tone: 'good' },
       { min: 0.50, code: 'HT', label: 'Hoàn thành', tone: 'plain' },
@@ -55,6 +58,10 @@ export const EVAL_FRAMEWORKS = {
     citation: 'Thông tư 22/2021/TT-BGDĐT',
     learning_title: 'Kết quả học tập',
     quality_title: 'Kết quả rèn luyện',
+    /* TT 22/2021 Điều 5 khoản 2 điểm b: thang điểm 10 (thang khác phải quy đổi về 10);
+       điểm là số nguyên hoặc số thập phân LẤY ĐẾN CHỮ SỐ THẬP PHÂN THỨ NHẤT sau làm tròn;
+       không đạt thì nhận 0 điểm (Điều 7 khoản 5). */
+    scoring: { min: 0, max: 10, decimals: 1, integer_only: false },
     learning: [
       { min: 0.85, code: 'TOT', label: 'Tốt', tone: 'good' },
       { min: 0.65, code: 'KHA', label: 'Khá', tone: 'prog' },
@@ -81,6 +88,16 @@ export function evalFramework(grade) {
    Chỉnh tại đây nếu nhà trường dùng thang khác; giao diện đọc qua GET /api/ai/evaluate/config. */
 export const EVAL_CFG = {
   frameworks: EVAL_FRAMEWORKS,
+  /* ===== Quy ước ngưỡng xếp mức =====
+     Các Thông tư KHÔNG quy định một bài làm đạt bao nhiêu phần trăm thì ở mức nào —
+     chúng xếp mức theo ĐTB môn học kì/cả năm. Ngưỡng dưới đây là quy ước nội bộ của
+     EducMind, chọn theo cách gọi tên mức đã nêu trong Thông tư:
+       · THCS–THPT “Đạt/Chưa đạt” ↔ ĐTB 5,0 điểm trên thang 10 (TT 22/2021 Đ9) → 50%;
+       · “Khá” ↔ ĐTB 6,5 điểm (TT 22/2021 Đ9) → 65%;
+       · “Tốt” — Thông tư dùng 8,0 điểm cho nhóm môn; EducMind lấy 85% để đồng bộ với
+         ngưỡng “Hoàn thành tốt” của tiểu học và để mức Tốt là mức khắt khe.
+     Nhà trường muốn mốc khác thì sửa thẳng trong EVAL_FRAMEWORKS ở trên. */
+  bandTuning: { note: 'Quy ước nội bộ của EducMind, không phải ngưỡng trong Thông tư.' },
   /* Mức nắm vững từng mục tiêu (điểm câu gắn mục tiêu / điểm tối đa của các câu đó).
      Các Thông tư không quy định mức cho từng mục tiêu nên đây là nhãn mô tả nội bộ,
      cố ý KHÔNG dùng lại tên mức pháp định để không bị đọc nhầm thành xếp loại chính thức. */
@@ -138,11 +155,43 @@ export function objectiveBand(ratio) {
 }
 
 /* Điểm 0–10 (một chữ số thập phân) để hiển thị; giữ dấu phẩy kiểu Việt Nam ở giao diện. */
-export function evalScore10(ratio) {
+export function evalScore10(ratio, framework) {
   if (ratio == null || ratio === '') return null;
   const v = Number(ratio);
   if (!Number.isFinite(v)) return null;
-  return Math.round(Math.min(1, Math.max(0, v)) * 100) / 10;
+  const fw = framework || EVAL_FRAMEWORKS.secondary;
+  const sc = fw.scoring || EVAL_FRAMEWORKS.secondary.scoring;
+  const raw = Math.min(sc.max, Math.max(sc.min, v * sc.max));
+  /* Tiểu học không cho điểm thập phân; THCS–THPT lấy đến một chữ số thập phân.
+     `toPrecision(12)` dọn sai số nhị phân trước khi làm tròn: 0,955 × 10 = 9,5499…
+     nếu làm tròn thẳng sẽ ra 9,5 thay vì 9,6 (đúng phải là 9,6). */
+  const factor = Math.pow(10, sc.decimals);
+  const scaled = Number((raw * factor).toPrecision(12));
+  return Math.round(scaled) / factor;
+}
+
+/* Điểm đã chấm có hợp quy ước của cấp học không (dùng để cảnh báo giáo viên).
+   Không chặn việc tính toán — chỉ nêu ra để giáo viên sửa cho đúng quy định. */
+export function scoreIssue(score, maxScore, framework) {
+  if (score == null || score === '') return '';
+  const fw = framework || EVAL_FRAMEWORKS.secondary;
+  const sc = fw.scoring;
+  const value = Number(score);
+  const max = Number(maxScore);
+  if (!Number.isFinite(value)) return '';
+  if (value < sc.min || (Number.isFinite(max) && value > max)) {
+    return `Điểm ${value} nằm ngoài khoảng 0–${Number.isFinite(max) ? max : sc.max}.`;
+  }
+  if (sc.integer_only && !Number.isInteger(value)) {
+    return `Điểm ${String(value).replace('.', ',')} là số thập phân, nhưng ${fw.label} chấm theo thang điểm 10 không cho điểm thập phân.`;
+  }
+  if (!sc.integer_only) {
+    const factor = Math.pow(10, sc.decimals);
+    if (Math.round(value * factor) !== value * factor) {
+      return `Điểm ${String(value).replace('.', ',')} có quá ${sc.decimals} chữ số thập phân.`;
+    }
+  }
+  return '';
 }
 
 /* Chữ cái của lựa chọn: 0 → A. */
@@ -339,7 +388,7 @@ export function workStats(questions, framework) {
     max_total: maxTotal,
     score_total: scoreTotal,
     ratio,
-    score10: evalScore10(ratio),
+    score10: evalScore10(ratio, fw),
     completion: all.length ? answered / all.length : 0,
     band: band ? band.code : null,
     band_label: band ? band.label : '',
@@ -681,7 +730,7 @@ export function composeEvaluation({ work, student, objectives, questions, ai, fr
       ...item,
       lesson_title: bucket ? bucket.objective.lesson_title : '',
       ratio: item.ratio == null ? null : Math.round(item.ratio * 100) / 100,
-      score10: evalScore10(item.ratio),
+      score10: evalScore10(item.ratio, framework),
     };
   });
   /* Mục tiêu không có căn cứ vẫn hiện đúng một dòng “chưa đủ căn cứ”, không bịa nhận xét. */

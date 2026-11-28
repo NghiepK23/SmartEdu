@@ -295,7 +295,35 @@ Lưu ý bảo mật của backend:
 
   Thông tư 89/2026/TT-BGDĐT (hiệu lực 01/12/2026) sửa đổi hai Thông tư trên về học bạ số, đề kiểm
   tra chung lớp 5/9/12, kiểm tra trên máy tính và đánh giá lại trong hè — **không đổi tên mức**,
-  nên bảng trên giữ nguyên. Ngưỡng quy đổi một bài làm về một mức là quy ước nội bộ của EducMind;
+  nên bảng trên giữ nguyên.
+  Ngưỡng quy đổi một bài làm về một mức là quy ước nội bộ của EducMind; theo đúng tinh thần Thông tư,
+  giao diện luôn ghi rõ mức chỉ là gợi ý cho nhận xét bài làm, không thay thế việc xếp loại theo
+  điểm trung bình môn học kì/cả năm của nhà trường.
+
+  **Quy ước điểm số (Thông tư có quy định, không phải tự đặt):**
+
+  | | Tiểu học (TT 27/2020, Đ7d) | THCS–THPT (TT 22/2021, Đ5b) |
+  |---|---|---|
+  | Thang điểm | 10 (thang khác phải quy đổi) | 10 (thang khác phải quy đổi) |
+  | Điểm thập phân | **Không cho** — chỉ số nguyên | Số nguyên **hoặc** thập phân lấy đến **1 chữ số** sau làm tròn |
+  | Điểm 0 | Được chấm (TT 27 bỏ lệnh cấm của TT 22/2016) | Được chấm (không đạt thì 0 điểm — Đ7.5) |
+  | Điểm tối thiểu / tối đa | 0 / 10 | 0 / 10 |
+
+  Hệ thống làm tròn điểm về đúng số chữ số thập phân của cấp học và cảnh báo (không chặn) khi giáo
+  viên chấm `8,25` cho lớp 10 hay `8,5` cho lớp 4.
+
+  **Ngưỡng quy đổi một bài làm về một mức (quy ước nội bộ, không có trong Thông tư):**
+  giáo viên chỉnh được ở `EVAL_FRAMEWORKS` trong `server-evaluation.js`.
+
+  | Mức | THCS–THPT (khối 6–12) | Tiểu học (khối 1–5) |
+  |---|---|---|
+  | Cao nhất | Tốt — từ 85% | Hoàn thành tốt — từ 85% |
+  | | Khá — từ 65% | Hoàn thành — từ 50% |
+  | | Đạt — từ 50% | Chưa hoàn thành — dưới 50% |
+  | Thấp nhất | Chưa đạt — dưới 50% | |
+
+  Mốc 50% và 65% bám theo cách gọi tên trong Thông tư (ĐTB 5,0 và 6,5 điểm trên thang 10);
+  mốc 85% là lựa chọn riêng của EducMind để mức cao nhất là mức khắt khe. Ngưỡng quy đổi một bài làm về một mức là quy ước nội bộ của EducMind;
   giao diện luôn ghi rõ mức chỉ là **gợi ý cho nhận xét bài làm**, không thay thế việc xếp loại
   theo điểm trung bình môn học kì/cả năm của nhà trường. Mỗi câu nhận xét phải
   dẫn mã câu hỏi hoặc mục tiêu và mọi con số phải có trong bài chấm; câu chung chung, câu nêu

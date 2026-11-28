@@ -6,9 +6,11 @@ import {
   composeEvaluation,
   evalBand,
   evalFramework,
+  evalScore10,
   evidenceContext,
   qualityLabel,
   sanitizeEvaluation,
+  scoreIssue,
   validateCommentText,
   workStats,
 } from '../server-evaluation.js';
@@ -75,6 +77,37 @@ test('Cấp học suy từ khối lớp: 1–5 tiểu học, 6–12 THCS/THPT, m
   assert.equal(EVAL_FRAMEWORKS.secondary.citation, 'Thông tư 22/2021/TT-BGDĐT');
   assert.equal(EVAL_FRAMEWORKS.secondary.learning.length, 4, 'THCS–THPT có bốn mức');
   assert.equal(EVAL_FRAMEWORKS.primary.learning.length, 3, 'tiểu học có ba mức');
+});
+
+test('Quy ước điểm số: thang 10, tiểu học số nguyên, THCS–THPT một chữ số thập phân', () => {
+  const primary = EVAL_FRAMEWORKS.primary;
+  const secondary = EVAL_FRAMEWORKS.secondary;
+  /* TT 27/2020 Điều 7d: thang điểm 10, không cho điểm thập phân, được chấm 0. */
+  assert.deepEqual(primary.scoring, { min: 0, max: 10, decimals: 0, integer_only: true });
+  /* TT 22/2021 Điều 5b: thang 10; số nguyên hoặc thập phân lấy đến chữ số thứ nhất. */
+  assert.deepEqual(secondary.scoring, { min: 0, max: 10, decimals: 1, integer_only: false });
+
+  /* Điểm 0–10 làm tròn đúng số chữ số thập phân của cấp học. */
+  assert.equal(evalScore10(1, primary), 10);
+  assert.equal(evalScore10(1, secondary), 10);
+  assert.equal(evalScore10(0, primary), 0, 'được chấm 0 điểm — TT 27/2020 đã bỏ lệnh cấm điểm 0');
+  assert.equal(evalScore10(1 / 3, primary), 3, 'tiểu học: 33% → 3 điểm, không có phần lẻ');
+  assert.equal(evalScore10(1 / 3, secondary), 3.3, 'THCS–THPT: 33% → 3,3 điểm');
+  assert.equal(evalScore10(5 / 6, secondary), 8.3, 'làm tròn đến một chữ số thập phân');
+  assert.equal(evalScore10(0.955, secondary), 9.6, '0,955 → 9,6 (làm tròn)');
+  assert.equal(evalScore10(0.84, primary), 8);
+  assert.equal(evalScore10(null, secondary), null, 'chưa chấm thì không có điểm');
+  /* Không bao giờ vượt 10 dù tỉ lệ vượt 1 (dữ liệu bẩn). */
+  assert.equal(evalScore10(1.4, secondary), 10);
+  assert.equal(evalScore10(-0.2, secondary), 0);
+
+  /* Cảnh báo khi giáo viên chấm sai quy ước — không chặn, chỉ nêu để sửa. */
+  assert.equal(scoreIssue(8, 10, secondary), '');
+  assert.equal(scoreIssue(8.5, 10, secondary), '');
+  assert.equal(scoreIssue(0, 10, secondary), '', 'điểm 0 hợp lệ');
+  assert.match(scoreIssue(8.25, 10, secondary), /quá 1 chữ số thập phân/);
+  assert.match(scoreIssue(8.5, 10, primary), /không cho điểm thập phân/);
+  assert.equal(scoreIssue(null, 10, secondary), '', 'chưa chấm không báo lỗi');
 });
 
 test('workStats: chưa chấm không bị coi là 0 điểm', () => {

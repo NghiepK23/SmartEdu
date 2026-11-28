@@ -265,6 +265,8 @@ Không dùng mật khẩu/API key thật trong test data. Khôi phục môi trư
 | EVAL-12 | P0 | Lớp khối 10 (THCS/THPT), bài đạt 50% điểm. | Mức hiển thị là **Đạt** (không phải “Hoàn thành”); bỏ trống nhiều câu thì kết quả rèn luyện hạ xuống **Chưa đạt**. Không xuất hiện chữ “Hoàn thành” nào trên màn hình của lớp 10. |
 | EVAL-13 | P0 | Cùng dữ liệu bài làm, đổi khối lớp sang khối 4 (tiểu học). | Mức hiển thị là **Hoàn thành** (thang ba mức); phẩm chất dùng **Tốt / Đạt / Cần cố gắng**. Máy chủ trả `framework.primary` với căn cứ Thông tư 27/2020. |
 | EVAL-14 | P1 | Xem ghi chú dưới khối nhận xét và trong bảng nhận xét theo lớp. | Ghi đúng số hiệu Thông tư theo cấp học (27/2020 với khối 1–5, 22/2021 với khối 6–12), kèm câu nêu rõ đây là gợi ý cho bài làm **không thay thế** xếp loại theo điểm trung bình môn học kì/cả năm. |
+| EVAL-16 | P0 | Chấm điểm 8,25 cho một câu ở lớp 10; chấm 8,5 cho một câu ở lớp 4. | Lớp 10 cảnh báo “có quá 1 chữ số thập phân”; lớp 4 cảnh báo “không cho điểm thập phân”. Không chặn việc lưu, chỉ nêu để giáo viên sửa — đúng cách Thông tư quy định chứ không tự đổi điểm của giáo viên. |
+| EVAL-17 | P1 | Bài đạt 10/12 điểm. | Điểm hiển thị là `8,3/10` (một chữ số thập phân), không phải `8,33`. Bài đạt 8/10 hiển thị `8/10`, không phải `8,0/10`. |
 | EVAL-15 | P1 | Xem lại nhận xét đã lưu từ trước khi có thay đổi thang mức (bản ghi chưa có khối `framework`). | Vẫn hiển thị bình thường, dùng nhãn trung tính “Học tập / Phẩm chất, năng lực”, **không tự bịa** số hiệu Thông tư. |
 
 ### 3.12. Lịch, thông báo, thùng rác, lịch sử — G13/G16/G17/H11/H12
