@@ -165,6 +165,8 @@ Hệ thống có **2 đối tượng người dùng chính** phân biệt bằng
 | FR-26 | Lịch & việc cần làm tự động theo hạn nộp và trạng thái chấm | Giáo viên, Học sinh |
 | FR-27 | Thùng rác: xóa mềm, khôi phục, xóa vĩnh viễn; xem lịch sử chỉnh sửa nội dung | Giáo viên |
 | FR-28 | Xem lịch sử chơi trò chơi của lớp | Giáo viên |
+| FR-29 | Nhận xét tự động bài làm bằng AI: mỗi câu nhận xét phải dẫn chứng cứ (mã câu hỏi hoặc mục tiêu); trạng thái học tập/phẩm chất tính bằng điểm từng câu; câu chung chung hoặc số liệu không có trong bài chấm bị loại ở máy chủ; dùng API key Gemini của giáo viên | Giáo viên |
+| FR-30 | Bảng nhận xét theo lớp đúng mẫu nhà trường (STT, họ tên + mã HS, học tập, phẩm chất/năng lực, nhận xét); xuất Excel và Word | Giáo viên |
 
 ### 3.2. Yêu cầu phi chức năng (Non-Functional Requirements)
 
@@ -385,6 +387,7 @@ Hệ thống theo mô hình **Client – Server 3 tầng**, trong đó:
 │  - Firestore (47 collections) │   │  - /api/ai/generate (Gemini) │
 │  - Storage (tài liệu, bài nộp)│   │  - /api/ai/chat             │
 │  - Security Rules (firestore. │   │  - /api/ai/key (BYO key)    │
+│    rules) — phân quyền ở DB   │   │  - /api/ai/evaluate         │
 │    rules) — phân quyền ở DB   │   │  - /api/practice/*          │
 │  - Realtime (onSnapshot)      │   │  - /api/server-now          │
 └───────────────────────────────┘   └──────────────┬───────────────┘
@@ -441,8 +444,11 @@ js/
     16-live.js              Realtime thông báo (fallback polling 10 giây)
     17-practice.js          Luyện tập thích ứng
     18-class-overview.js    Chất lượng lớp học
+    19-evaluation.js        Nhận xét tự động bài làm (chứng cứ + duyệt)
+    20-eval-board.js        Bảng nhận xét theo lớp, xuất Excel/Word
   vendor/                   Thư viện đóng gói sẵn (firebase-sdk, xlsx, mammoth)
 server.js                   Máy chủ Express: AI, luyện tập, giờ máy chủ, phục vụ tĩnh
+server-evaluation.js        Lõi nhận xét: dải điểm, gom chứng cứ, prompt, lọc câu nhận xét
 firestore.rules             Quy tắc bảo mật Firestore (phân quyền ở DB)
 tests/                      Kiểm thử tự động (Node.js) + trang kiểm thử trình duyệt
 ```
@@ -559,6 +565,7 @@ Hệ thống sử dụng **Firebase Firestore** — cơ sở dữ liệu NoSQL d
 | | `ai_chat_threads` | Hội thoại AI (riêng tư từng người dùng) |
 | | `ai_chat_messages` | Tin nhắn AI: `sender`, `model`, `content`, `artifacts` |
 | | `ai_keys` | API key Gemini đã mã hóa: `ciphertext`, `iv`, `tag`, `key_hint` (4 ký tự cuối) |
+| | `work_evaluations` | Nhận xét đã duyệt cho từng bài nộp/lượt làm: `result` (số liệu, nhận xét theo mục tiêu kèm chứng cứ, câu bị loại), `engine`, `approved`, `approved_at` |
 | **Trò chơi** | `game_sessions` | Lịch sử chơi: `mode`, `source`, `question_count`, `correct_count`, `score`, `duration_seconds` |
 | **Kiểm tra kết nối** | `test` | Tài liệu kiểm tra kết nối Firebase |
 

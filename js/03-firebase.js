@@ -3015,6 +3015,50 @@ const EducMindDB = (() => {
       return (await queryByField('ai_generation_jobs', 'teacher_id', me())).filter((j) => set.has(j.request_id));
     }, OperationType.LIST, 'ai_generation_jobs'),
 
+    /* ----- Nhận xét tự động bài làm (máy chủ tính số liệu + mô hình viết theo chứng cứ) ----- */
+    /* payload = { work, student, objectives, questions } — xem server-evaluation.js.
+       Gọi /api/ai/evaluate bằng key Gemini cá nhân của giáo viên đã lưu trong Tài khoản. */
+    evaluateWork: (payload) => apiFetch('POST', '/api/ai/evaluate', payload && typeof payload === 'object' ? payload : {}),
+    evalConfig: () => apiFetch('GET', '/api/ai/evaluate/config'),
+
+    /* Bản nhận xét đã duyệt, lưu cạnh bài nộp/lượt làm để mở lại không phải gọi mô hình. */
+    listWorkEvaluations: (refIds) => safeWrap(async () => {
+      const set = new Set(refIds || []);
+      if (!set.size) return [];
+      return (await queryByField('work_evaluations', 'teacher_id', me())).filter((e) => set.has(e.ref_id));
+    }, OperationType.LIST, 'work_evaluations'),
+
+    saveWorkEvaluation: (row) => safeWrap(async () => {
+      const { doc, setDoc, serverTimestamp } = api();
+      const id = String(row.id || '').trim() || genId();
+      const ts = serverTimestamp();
+      await setDoc(doc(firebaseDb, 'work_evaluations', id), {
+        id,
+        class_id: row.class_id,
+        teacher_id: row.teacher_id || me(),
+        ref_type: row.ref_type,
+        ref_id: row.ref_id,
+        student_id: row.student_id,
+        work_id: row.work_id,
+        work_title: row.work_title || '',
+        engine: row.engine || '',
+        model: row.model || '',
+        result: row.result,
+        approved: row.approved !== false,
+        edited: !!row.edited,
+        approved_at: nowIso(),
+        createdAt: ts,
+        updatedAt: ts,
+      }, { merge: false });
+      return await getById('work_evaluations', id);
+    }, OperationType.WRITE, 'work_evaluations'),
+
+    deleteWorkEvaluation: (id) => safeWrap(async () => {
+      const { doc, deleteDoc } = api();
+      await deleteDoc(doc(firebaseDb, 'work_evaluations', id));
+      return { id };
+    }, OperationType.DELETE, `work_evaluations/${id}`),
+
     updateAiOutput: (id, row) => safeWrap(async () => {
       const { doc, updateDoc, serverTimestamp } = api();
       const patch = {

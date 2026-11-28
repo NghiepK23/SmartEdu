@@ -631,6 +631,30 @@
       },
       "required": ["id", "class_id", "teacher_id", "student_id", "objective_id", "mastery_score", "evidence_count", "recorded_at", "createdAt", "updatedAt"]
     },
+    "WorkEvaluation": {
+      "title": "WorkEvaluation",
+      "description": "Approved, evidence-backed comment for one graded submission or exam attempt. Bands are computed server-side; the model only rewrites evidence into prose and every sentence is validated before storage.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "class_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacher_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ref_type": { "type": "string", "enum": ["assignment_submission", "assessment_attempt"] },
+        "ref_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "student_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "work_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "work_title": { "type": "string", "maxLength": 300 },
+        "engine": { "type": "string", "enum": ["gemini", "fallback"] },
+        "model": { "type": "string", "maxLength": 80 },
+        "result": { "type": "object", "description": "Stats, quality label, per-objective comments with evidence, strengths, improvements, summary and rejected sentences." },
+        "approved": { "type": "boolean" },
+        "edited": { "type": "boolean" },
+        "approved_at": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "class_id", "teacher_id", "ref_type", "ref_id", "student_id", "work_id", "result", "approved", "createdAt", "updatedAt"]
+    },
     "PracticeSession": {
       "title": "PracticeSession",
       "description": "Adaptive staircase practice session targeting a specific learning objective.",
@@ -1022,6 +1046,10 @@
     "/mastery_snapshots/{snapshotId}": {
       "schema": { "$ref": "#/entities/MasterySnapshot" },
       "description": "Historical mastery progression snapshots."
+    },
+    "/work_evaluations/{evalId}": {
+      "schema": { "$ref": "#/entities/WorkEvaluation" },
+      "description": "One approved evaluation per submission or attempt; readable only by the teacher and that student."
     },
     "/practice_sessions/{sessionId}": {
       "schema": { "$ref": "#/entities/PracticeSession" },

@@ -10,6 +10,8 @@ const DB_NAV_T = [
      (mở khung chat nổi, có nút phóng to sang trang đầy đủ). Giữ mục này ở đây sẽ
      tạo hai lối vào trùng nhau. */
   ['Đánh giá học tập', [['progress', 'Mức độ nắm vững', 'mastery'], ['gaps', 'Lỗ hổng kiến thức', 'gaps'], ['recommend', 'Gợi ý học tập', 'recommend'], ['report', 'Báo cáo tiến bộ', 'trend'], ['class_overview', 'Chất lượng lớp học', 'target']]],
+  /* Nhận xét tự động: giáo viên tạo nhận xét từng bài (eval_auto) rồi tổng hợp thành bảng theo lớp (eval). */
+  ['Nhận xét học sinh', [['eval_auto', 'Nhận xét tự động', 'navGrade'], ['eval', 'Bảng nhận xét theo lớp', 'grade']]],
   ['Quản lý', [['classes', 'Lớp học phụ trách', 'classes'], ['trash', 'Thùng rác', 'trash'], ['history', 'Lịch sử chỉnh sửa', 'history']]],
 ];
 const DB_NAV_S = [
@@ -223,6 +225,20 @@ function dbDockSubItems(T) {
     items.push(
       { sub: 'rep-excel', label: 'Xuất Excel', icon: 'file-spreadsheet', active: false },
       { sub: 'rep-word', label: 'Xuất Word', icon: 'file-text', active: false },
+    );
+  } else if (p === 'eval_auto') {
+    items.push(
+      { sub: 'eva-tools', label: 'Chọn bài làm', icon: 'filter', active: !sub || sub === 'eva-tools' },
+      { sub: 'eva-evidence', label: 'Chứng cứ', icon: 'list', active: sub === 'eva-evidence' },
+      { sub: 'eva-comments', label: 'Nhận xét', icon: 'chat', active: sub === 'eva-comments' },
+      { sub: 'eva-board', label: 'Bảng theo lớp', icon: 'grade', active: false },
+    );
+  } else if (p === 'eval') {
+    items.push(
+      { sub: 'evb-table', label: 'Bảng nhận xét', icon: 'list', active: !sub || sub === 'evb-table' },
+      { sub: 'evb-create', label: 'Tạo nhận xét', icon: 'spark', active: false },
+      { sub: 'evb-excel', label: 'Xuất Excel', icon: 'file-spreadsheet', active: false },
+      { sub: 'evb-word', label: 'Xuất Word', icon: 'file-text', active: false },
     );
   } else if (p === 'classes') {
     if (T) {
@@ -960,6 +976,15 @@ DB_ACT.dockSubAction = async (el) => {
   if (sub === 'rep-org') { dbDockScrollTo('details.db-org', 'details.db-org input'); dbSyncDockActive(); return; }
   if (sub === 'rep-excel' && typeof DB_ACT.reportExcel === 'function') { DB_ACT.reportExcel(el); return; }
   if (sub === 'rep-word' && typeof DB_ACT.reportWord === 'function') { DB_ACT.reportWord(el); return; }
+
+  /* Nhận xét tự động: cuộn tới đúng khối và xuất tệp từ bảng theo lớp. */
+  if (sub === 'eva-tools' || sub === 'eva-evidence') { dbDockScrollTo(sub === 'eva-tools' ? '#db-h-evp' : '#db-h-evq'); dbSyncDockActive(); return; }
+  if (sub === 'eva-comments') { dbDockScrollTo('#db-h-evobj, .db-eval-empty, #db-h-evsv'); dbSyncDockActive(); return; }
+  if (sub === 'eva-board') { dbGo('eval'); return; }
+  if (sub === 'evb-table') { dbDockScrollTo('#db-h-evboard'); dbSyncDockActive(); return; }
+  if (sub === 'evb-create') { dbGo('eval_auto'); return; }
+  if (sub === 'evb-excel' && typeof DB_ACT.evalBoardExcel === 'function') { DB_ACT.evalBoardExcel(); return; }
+  if (sub === 'evb-word' && typeof DB_ACT.evalBoardWord === 'function') { DB_ACT.evalBoardWord(); return; }
 
   if (sub === 'cls-list') { dbDockScrollTo('#db-h-classes'); dbSyncDockActive(); return; }
   if (sub === 'cls-new') { dbDockScrollTo('#db-h-newclass', '#db-class-name'); dbSyncDockActive(); return; }

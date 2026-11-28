@@ -1,0 +1,161 @@
+/* EducMind · css/18-evaluation.css
+   Nhận xét tự động (js/db/19-evaluation.js) và Bảng nhận xét theo lớp (js/db/20-eval-board.js).
+
+   Bảng tổng hợp bám đúng mẫu giấy nhà trường trong ảnh đính kèm:
+     dòng tiêu đề xanh đậm “NHẬN XÉT HỌC SINH · LỚP …”, ô tiêu đề bảng nền xám nhạt,
+     đường kẻ mảnh giữa các cột/hàng, nhãn trạng thái dạng viên thuốc có nền màu.
+   Trên màn hình hẹp, bảng vẫn giữ tiêu đề cột và cho phép cuộn ngang thay vì ép chữ. */
+
+/* ----- Trang Nhận xét tự động ----- */
+.db-eval-help .db-eval-rules{
+  margin:10px 0 0;padding:0;list-style:none;
+  display:grid;gap:6px;font-size:.82rem;color:var(--muted);
+}
+.db-eval-help .db-eval-rules li{display:flex;gap:7px;align-items:flex-start;line-height:1.45}
+.db-eval-help .db-eval-rules .ic{color:var(--brand);margin-top:2px}
+.db-eval-picker{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px;align-items:end;
+}
+.db-eval-picker .db-form-actions{grid-column:1/-1;margin:2px 0 0}
+.db-eval-head .db-eval-kicker{
+  font:700 .66rem/1.2 var(--font-head,var(--font-body));
+  letter-spacing:.13em;text-transform:uppercase;color:var(--brand);
+}
+.db-eval-head h2{margin:2px 0 4px}
+.db-eval-actions{display:flex;flex-wrap:wrap;gap:8px}
+.db-eval-busy{
+  display:flex;align-items:center;gap:8px;margin-top:10px;padding:9px 12px;
+  border-radius:12px;background:var(--brand-soft);color:var(--brand-ink,var(--brand));
+  font-size:.83rem;font-weight:600;
+}
+.db-eval-busy .ic{animation:db-eval-spin 1.4s linear infinite}
+@keyframes db-eval-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.db-eval-busy .ic{animation:none}}
+
+.db-eval-num{color:var(--muted);font-variant-numeric:tabular-nums}
+.db-eval-warn{color:var(--need);font-weight:600}
+.db-eval-fold{margin-top:12px}
+.db-eval-fold>summary{cursor:pointer;font-weight:650;font-size:.84rem;padding:4px 0}
+.db-eval-fold .tablewrap{margin-top:8px}
+
+/* Bốn ô số liệu của một bản nhận xét — dùng lại .db-rep-stat của trang báo cáo. */
+.db-eval-summary{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;
+  margin:0 0 12px;
+}
+.db-eval-engine{
+  display:flex;align-items:flex-start;gap:6px;margin:0 0 14px;
+  font-size:.78rem;color:var(--muted);line-height:1.45;
+}
+.db-eval-engine .ic{color:var(--brand);margin-top:1px}
+
+/* Từng mục tiêu là một thẻ: mã + nội dung + xếp loại, ô sửa câu nhận xét, phần căn cứ thu gọn. */
+.db-eval-obj{
+  border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 10px;
+  background:color-mix(in srgb,var(--surface) 92%,var(--fill));
+}
+.db-eval-obj.is-edited{border-color:color-mix(in srgb,var(--brand) 45%,var(--line))}
+.db-eval-obj>header{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin-bottom:8px}
+.db-eval-obj>header>div{flex:1 1 220px;min-width:0}
+.db-eval-obj>header b{display:block;font-size:.9rem;line-height:1.4}
+.db-eval-obj>header small{display:block;font-size:.75rem;margin-top:1px}
+.db-eval-obj-grade{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.78rem}
+.db-eval-obj.is-saved p{margin:6px 0 0;line-height:1.55}
+.db-eval-obj.is-saved .muted{display:flex;gap:5px;align-items:center;font-size:.82rem}
+.db-eval-field{display:grid;gap:4px;margin:6px 0}
+.db-eval-field>span{font-size:.76rem;font-weight:650;color:var(--muted)}
+.db-eval-field textarea,.db-eval-field input{width:100%;font:inherit;font-size:.86rem;padding:8px 10px;border-radius:10px;
+  border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);resize:vertical}
+.db-eval-evidence{margin-top:6px}
+.db-eval-evidence>summary{cursor:pointer;font-size:.78rem;color:var(--muted);display:flex;gap:5px;align-items:center}
+.db-eval-evidence ul{margin:6px 0 0;padding-left:18px;font-size:.79rem;color:var(--muted);line-height:1.5}
+.db-eval-evidence li{margin:2px 0}
+
+.db-eval-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 18px;margin-bottom:10px}
+.db-eval-two h3{font-size:.86rem;margin:0 0 4px}
+.db-eval-bullets{margin:0;padding-left:18px;font-size:.84rem;line-height:1.55}
+.db-eval-bullets .muted{list-style:none;margin-left:-14px}
+
+.db-eval-rejected ul{margin:0;padding-left:18px;font-size:.82rem;line-height:1.55}
+.db-eval-rejected li{margin:4px 0}
+.db-eval-actions-foot{display:flex;flex-wrap:wrap;gap:8px}
+.db-eval-saved-summary{margin:10px 0 0;font-size:.86rem;line-height:1.55}
+.db-eval-empty .lead{margin-bottom:6px}
+
+/* ----- Bảng nhận xét theo lớp: bám mẫu giấy ----- */
+/* Khung ngoài: viền mảnh, góc bo, không đổ bóng nặng để giống tờ giấy in. */
+.db-evboard{padding:0;overflow:hidden;border:1px solid var(--line-strong)}
+.db-evboard-head{
+  display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;
+  border-bottom:1px solid var(--line);background:var(--fill);
+}
+.db-evboard-actions{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Dải tiêu đề xanh đậm: “NHẬN XÉT HỌC SINH · LỚP 10A1 | CHUNG CÁC MÔN HỌC”
+   đúng như ảnh mẫu — chữ trắng, hai vế ngăn bằng vạch dọc, in hoa toàn bộ. */
+.db-evboard-banner{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;
+  padding:14px 18px;text-align:center;
+  background:#2f6fbf;color:#fff;
+}
+.db-evboard-title{
+  margin:0;font:800 clamp(.95rem,.86rem + .5vw,1.2rem)/1.3 var(--font-head,var(--font-body));
+  letter-spacing:.02em;text-transform:uppercase;color:#fff;
+}
+.db-evboard-sep{width:1px;align-self:stretch;min-height:18px;background:rgba(255,255,255,.55)}
+.db-evboard-subtitle{
+  font:700 clamp(.72rem,.68rem + .3vw,.86rem)/1.3 var(--font-head,var(--font-body));
+  letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.94);
+}
+.db-evboard-caption{
+  margin:0;padding:9px 16px;font-size:.78rem;color:var(--muted);
+  border-bottom:1px solid var(--line);background:var(--surface);
+}
+
+.db-evboard-wrap{margin:0;border-radius:0;box-shadow:none;overflow-x:auto}
+.db-evboard-table{
+  width:100%;min-width:760px;border-collapse:collapse;background:var(--surface);
+  table-layout:auto;
+}
+.db-evboard-table th,.db-evboard-table td{
+  border:1px solid var(--line-strong);padding:10px 12px;vertical-align:top;text-align:left;
+  font-size:.84rem;line-height:1.5;
+}
+.db-evboard-table thead th{
+  background:#eef1f5;color:#3f4a5a;text-align:center;vertical-align:middle;
+  font:700 .72rem/1.3 var(--font-head,var(--font-body));letter-spacing:.05em;text-transform:uppercase;
+  white-space:nowrap;
+}
+.db-evboard-table tbody tr:hover{background:color-mix(in srgb,var(--fill) 40%,transparent)}
+.db-evboard-table th[scope="row"]{min-width:170px}
+.db-evboard-stt{width:52px;text-align:center;vertical-align:middle;color:var(--muted);font-variant-numeric:tabular-nums}
+.db-evboard-name{display:block;font-weight:700;font-size:.88rem;color:var(--ink)}
+.db-evboard-code{display:block;font-size:.72rem;color:var(--muted);font-weight:500;letter-spacing:.02em;margin-top:1px}
+.db-evboard-comment{min-width:280px;max-width:520px}
+.db-evboard-dash{color:var(--muted)}
+.db-evboard-none{color:var(--muted);font-style:italic}
+.db-evboard-comment .btn{margin-left:6px;vertical-align:baseline}
+.db-evboard-note{
+  display:flex;gap:6px;align-items:flex-start;margin:0;padding:12px 22px 16px;
+  font-size:.76rem;line-height:1.5;
+}
+.db-evboard-note .ic{margin-top:2px;flex:none}
+.db-evboard-table .pill{white-space:nowrap;border-radius:6px;padding:3px 9px}
+
+/* Nhãn đỏ cho “Chưa hoàn thành” (mẫu giấy dùng đỏ, hệ thống chỉ có cam). */
+.db-evboard .pill.bad{background:#fbe3e1;color:#b03a32}
+
+:root[data-theme="dark"] .db-evboard .pill.bad{background:rgba(200,90,83,.22);color:#f5a9a4}
+:root[data-theme="dark"] .db-evboard-table thead th{background:var(--fill-2);color:var(--ink)}
+
+@media (max-width:720px){
+  .db-evboard-head{padding:14px 14px 12px}
+  .db-evboard-actions{width:100%}
+  .db-evboard-actions .btn{flex:1 1 auto;justify-content:center}
+  .db-evboard-note{padding:10px 14px 14px}
+  .db-eval-summary{grid-template-columns:minmax(0,1fr)}
+  .db-eval-obj{padding:10px 11px}
+}
+
+:root[data-theme="dark"] .db-evboard-table thead th{background:var(--fill-2)}
+:root[data-theme="dark"] .db-eval-obj{background:color-mix(in srgb,var(--surface) 84%,var(--fill))}

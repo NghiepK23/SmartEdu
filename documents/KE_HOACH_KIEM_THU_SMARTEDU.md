@@ -247,6 +247,19 @@ Không dùng mật khẩu/API key thật trong test data. Khôi phục môi trư
 | AI-11 | P1 | Gửi chat/generate không token, token hết hạn, token uid khác user_id trong payload. | API xác minh Firebase ID token; payload user không thể giả mạo danh tính. |
 | AI-12 | P1 | Gửi nhiều yêu cầu đồng thời vượt quota/rate policy. | Có rate/cost guard theo cấu hình sản phẩm; hệ thống không bị cạn tài nguyên hoặc phát sinh chi phí ngoài kiểm soát. |
 
+### 3.11b. Nhận xét tự động và bảng nhận xét theo lớp — G19/G20
+
+| ID | Ưu tiên | Tiền điều kiện / thao tác | Kết quả mong đợi |
+|---|---|---|---|
+| EVAL-01 | P0 | Chạy nhận xét cho bài có 3 câu, 1 câu đúng, 1 câu sai, 1 câu bỏ trống, 2 mục tiêu. | Trạng thái *Hoàn thành*/*Chưa hoàn thành* và *Tốt*/*Đạt*/*Cần cố gắng* khớp công thức tính từ điểm từng câu (đối chiếu tay), **không** do mô hình tự chọn. |
+| EVAL-02 | P0 | Mô hình trả câu chung chung (“Em làm tốt lắm”) hoặc nêu số liệu không có trong bài chấm (“9/9 điểm”). | Máy chủ loại các câu này, trả về danh sách `rejected` kèm lý do; câu hiển thị cho giáo viên chỉ gồm nội dung có dẫn chiếu câu hỏi/mục tiêu. |
+| EVAL-03 | P1 | Mục tiêu không có câu nào được chấm; câu hỏi chưa chấm điểm; bài chưa nộp. | Ghi *“chưa đủ căn cứ”* thay vì bịa nhận xét; không chia cho 0; nút tạo nhận xét bị vô hiệu đúng lý do. |
+| EVAL-04 | P0 | Chưa lưu API key, mô hình lỗi/timeout, key sai. | Vẫn trả nhận xét dự phòng có số liệu kèm lý do (chuỗi, không phải đối tượng); không trả 500; không lộ key. |
+| EVAL-05 | P0 | Học sinh gọi `/api/ai/evaluate` bằng token của mình; đọc `work_evaluations` của bạn khác. | Bị chặn ở máy chủ/Rules; học sinh chỉ đọc được nhận xét của chính mình. |
+| EVAL-06 | P1 | Giáo viên sửa câu nhận xét và duyệt; tải lại trang; mở lại bài làm. | Bản đã sửa được lưu (có `edited`), mở lại không gọi lại mô hình; số liệu máy tính không bị sửa theo câu văn. |
+| EVAL-07 | P1 | Mở bảng nhận xét theo lớp có 9 học sinh, 3 em đã duyệt. | Đúng 5 cột mẫu giấy, mã HS1001…, hàng chưa duyệt để trống/gạch ngang — **không** có nhận xét chung; không trùng lặp nhận xét giữa học sinh. |
+| EVAL-08 | P1 | Xuất bảng ra Excel và Word; mở tệp bằng ứng dụng văn phòng. | Tệp mở được, tiêu đề “NHẬN XÉT HỌC SINH · LỚP …”, đúng cột và đúng câu đã duyệt, tiếng Việt không lỗi encoding. |
+
 ### 3.12. Lịch, thông báo, thùng rác, lịch sử — G13/G16/G17/H11/H12
 
 | ID | Ưu tiên | Tiền điều kiện / thao tác | Kết quả mong đợi |
@@ -321,6 +334,7 @@ Các ngưỡng dưới đây cần Product/Engineering chốt trước khi test.
 | G15/H8 | PROG-01…PROG-09 |
 | G14/H9 | REPORT-01…REPORT-06 |
 | G11/G12/H10 | AI-01…AI-12 |
+| G19/G20 — Nhận xét tự động, bảng nhận xét | EVAL-01…EVAL-08 |
 | G13/H12 | SCHED-01…SCHED-02 |
 | H11 | NOTIF-01…NOTIF-04 |
 | G16/G17 | TRASH-01…TRASH-03, HIST-01…HIST-02 |

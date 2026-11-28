@@ -158,6 +158,8 @@ function createDomTestContext(opts = {}) {
     'js/db/16-live.js',
     'js/db/17-practice.js',
     'js/db/18-class-overview.js',
+    'js/db/19-evaluation.js',
+    'js/db/20-eval-board.js',
   ];
   for (const rel of scripts) {
     const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -1878,4 +1880,251 @@ test('Server API auth: header Authorization and body auth_token both accepted, f
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('Bảng nhận xét theo lớp (20-eval-board.js): đúng cột mẫu giấy, mã HS1xxx, nhãn trạng thái và xuất tệp', async () => {
+  const { document, evalExpr } = createDomTestContext();
+  const evalResult = {
+    stats: { total: 3, graded: 2, answered: 1, blank: 1, ungraded: 1, max_total: 2, score_total: 1, score10: 5, ratio: 0.5, band: 'PASS', band_label: 'Hoàn thành', completion: 0.33 },
+    quality: { code: 'BELOW', label: 'Cần cố gắng', tone: 'bad', reason: 'Điểm đạt 0,5, nhưng còn 1/2 câu bỏ trống nên hạ một bậc.' },
+    objectives: [{
+      objective_id: 'obj-1', objective_code: 'MT1', objective_description: 'Hiểu khái niệm biến',
+      comment: 'Câu 1 (mục tiêu MT1) chọn đúng đáp án nên đạt 1/1 điểm.',
+      evidence: ['Câu 1 đúng'], suggestion: '', ratio: 1, score10: 10, band_label: 'Hoàn thành tốt',
+    }],
+    strengths: ['Câu 1 (MT1) đạt điểm tuyệt đối nên em nắm được cách dùng biến.'],
+    improvements: ['Câu 2 (MT2) bỏ trống nên cần ôn lại cấu trúc rẽ nhánh.'],
+    summary: 'Bài làm đạt 1/2 điểm với 1/2 câu đã chấm.',
+    comments: [], rejected: [],
+  };
+  evalExpr(`
+    logged = true;
+    role = 'T';
+    sess = { email: 'gv@edu.vn', role: 'T', t: Date.now(), backend: true, userId: 'teacher-1' };
+    DB.me = { id: 'teacher-1', email: 'gv@edu.vn', full_name: 'GV', role: 'TEACHER' };
+    DB.classes = [{ id: 'c1', name: '10A1', grade: 10 }];
+    DB.classId = 'c1';
+    DB.course = { id: 'course-1', class_id: 'c1', title: 'Tin học' };
+    DB.notifs = [];
+    DB.page = 'eval';
+    DB.arg = {};
+    DB.loading = false;
+    DB.loadError = '';
+    DB.data = {
+      members: [{ student_id: 's1' }, { student_id: 's2' }],
+      profiles: { s1: { full_name: 'Nguyễn Văn An' }, s2: { full_name: 'Trần Thị Bình' } },
+      assignments: [{ id: 'a1', title: 'Bài tập tuần 3' }], assessments: [],
+      saved: [{
+        id: 'sub-1', ref_type: 'assignment_submission', ref_id: 'sub-1', student_id: 's1',
+        approved: true, approved_at: '2026-11-20T09:00:00.000Z', created_at: '2026-11-20T09:00:00.000Z',
+        result: ${JSON.stringify(evalResult)},
+      }],
+    };
+    dbRender();
+  `);
+
+  // Dải tiêu đề đúng mẫu ảnh: “NHẬN XÉT HỌC SINH · LỚP 10A1 | CHUNG CÁC MÔN HỌC”
+  const banner = document.querySelector('.db-evboard-banner');
+  assert.ok(banner, 'có dải tiêu đề xanh');
+  assert.equal(document.querySelector('#db-h-evboard').textContent.replace(/\s+/g, ' ').trim(),
+    'NHẬN XÉT HỌC SINH · LỚP 10A1');
+  assert.match(document.querySelector('.db-evboard-subtitle').textContent, /^CHUNG CÁC MÔN HỌC/);
+  assert.ok(banner.querySelector('.db-evboard-sep'), 'hai vế ngăn bằng vạch dọc');
+
+  // Đúng năm cột như ảnh: STT · HỌ VÀ TÊN · HỌC TẬP · PHẨM CHẤT, NĂNG LỰC · NHẬN XÉT
+  const heads = [...document.querySelectorAll('.db-evboard-table thead th')].map((th) => th.textContent.replace(/\s+/g, ' ').trim().toUpperCase());
+  assert.deepEqual(heads, ['STT', 'HỌ VÀ TÊN', 'HỌC TẬP', 'PHẨM CHẤT, NĂNG LỰC', 'NHẬN XÉT']);
+
+  // Một dòng mỗi học sinh, mã dạng HS1001/HS1002 theo danh sách lớp.
+  const rows = [...document.querySelectorAll('.db-evboard-table tbody tr')];
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].querySelector('.db-evboard-code').textContent.trim(), 'HS1001');
+  assert.equal(rows[1].querySelector('.db-evboard-code').textContent.trim(), 'HS1002');
+
+  // Học sinh đã duyệt: hai nhãn trạng thái + câu nhận xét có dẫn căn cứ.
+  const firstCells = rows[0].querySelectorAll('td');
+  assert.equal(rows[0].querySelectorAll('.pill').length, 2, 'có nhãn Học tập và Phẩm chất');
+  assert.match(rows[0].querySelectorAll('.pill')[0].textContent, /Hoàn thành/);
+  assert.match(rows[0].querySelectorAll('.pill')[1].textContent, /Cần cố gắng/);
+  /* Màu nhãn theo mẫu: Học tập “Hoàn thành” → xanh dương, “Chưa hoàn thành” → đỏ;
+     Phẩm chất “Cần cố gắng” → cam. */
+  assert.ok(rows[0].querySelectorAll('.pill')[0].classList.contains('prog'), 'Học tập = xanh dương');
+  assert.ok(rows[0].querySelectorAll('.pill')[1].classList.contains('need'), 'Phẩm chất = cam');
+  const toneOf = evalExpr(`JSON.stringify([dbEvalLearningTone('Hoàn thành tốt'), dbEvalLearningTone('Hoàn thành'),
+    dbEvalLearningTone('Chưa hoàn thành'), dbEvalQualityTone('Tốt'), dbEvalQualityTone('Đạt'), dbEvalQualityTone('Cần cố gắng')])`);
+  assert.deepEqual(JSON.parse(toneOf), ['good', 'prog', 'bad', 'good', 'prog', 'need']);
+  assert.match(firstCells[3].textContent, /Câu 1/);
+  assert.ok(!/làm tốt lắm|chung chung/i.test(firstCells[3].textContent), 'không có câu chung chung trên bảng');
+
+  // Học sinh chưa duyệt: ghi rõ chưa có nhận xét, KHÔNG bịa lời nhận xét.
+  const secondCells = rows[1].querySelectorAll('td');
+  assert.match(secondCells[3].textContent, /Chưa có nhận xét đã duyệt/);
+  assert.ok(secondCells[3].querySelector('[data-act="evalGoCreate"]'), 'có nút sang trang tạo nhận xét');
+
+  // Hai nút xuất tệp và nút sang trang nhận xét từng bài.
+  assert.ok(document.querySelector('[data-act="evalBoardExcel"]'));
+  assert.ok(document.querySelector('[data-act="evalBoardWord"]'));
+
+  // Dock riêng cho trang bảng, có mục xuất Excel/Word.
+  const dock = document.querySelector('.db-bottom-dock');
+  assert.ok(dock, 'có thanh dock');
+  assert.ok(dock.querySelector('[data-sub="evb-table"]'));
+  assert.ok(dock.querySelector('[data-sub="evb-excel"]'));
+  assert.ok(dock.querySelector('[data-sub="evb-word"]'));
+
+  // Nội dung xuất tệp: tiêu đề + tiêu đề cột + mã học sinh.
+  const model = evalExpr('JSON.stringify(dbEvalBoardExportModel())');
+  const parsed = JSON.parse(model);
+  assert.deepEqual(parsed.headers, ['STT', 'Họ và tên', 'Học tập', 'Phẩm chất, năng lực', 'Nhận xét']);
+  assert.match(parsed.title, /NHẬN XÉT HỌC SINH/);
+  assert.match(parsed.subtitle, /Lớp 10A1/);
+  assert.match(parsed.rows[0][1], /HS1001/);
+  assert.equal(parsed.rows[1][2], '—', 'học sinh chưa duyệt để trống thay vì bịa trạng thái');
+});
+
+test('Nhận xét tự động (19-evaluation.js): chỉ giáo viên, chứng cứ theo từng câu, câu nhận xét tối đa 4 câu', async () => {
+  const { document, evalExpr } = createDomTestContext();
+  const result = {
+    stats: { total: 3, graded: 2, answered: 1, blank: 1, ungraded: 1, max_total: 2, score_total: 1, score10: 5, ratio: 0.5, band: 'PASS', band_label: 'Hoàn thành', completion: 0.33 },
+    quality: { code: 'BELOW', label: 'Cần cố gắng', tone: 'bad', reason: 'Còn 1/2 câu bỏ trống.' },
+    objectives: [
+      { objective_id: 'obj-1', objective_code: 'MT1', comment: 'Câu 1 (MT1) đúng nên đạt 1/1 điểm.', evidence: ['Câu 1 đúng'], suggestion: 'Giữ vững.' },
+      { objective_id: 'obj-2', objective_code: 'MT2', comment: 'Câu 2 (MT2) bỏ trống nên được 0/1 điểm.', evidence: ['Câu 2 bỏ trống'], suggestion: 'Ôn lại rẽ nhánh.' },
+    ],
+    strengths: ['Câu 1 (MT1) nắm chắc khái niệm biến.'],
+    improvements: ['Câu 2 (MT2) chưa đạt nên cần luyện thêm.'],
+    summary: 'Bài làm đạt 1/2 điểm.',
+    comments: [], rejected: [],
+  };
+  evalExpr(`
+    logged = true;
+    role = 'T';
+    sess = { email: 'gv@edu.vn', role: 'T', t: Date.now(), backend: true, userId: 'teacher-1' };
+    DB.me = { id: 'teacher-1', email: 'gv@edu.vn', full_name: 'GV', role: 'TEACHER' };
+    DB.classes = [{ id: 'c1', name: '10A1', grade: 10 }];
+    DB.classId = 'c1';
+    DB.course = { id: 'course-1', class_id: 'c1', title: 'Tin học' };
+    DB.notifs = [];
+    DB.page = 'eval_auto';
+    DB.arg = {};
+    DB.loading = false;
+    DB.loadError = '';
+    DB.data = {
+      members: [{ student_id: 's1' }],
+      profiles: { s1: { full_name: 'Nguyễn Văn An' } },
+      assignments: [{ id: 'a1', title: 'Bài tập tuần 3' }],
+      assessments: [],
+      links: [], submissions: [{ id: 'sub-1', assignment_id: 'a1', student_id: 's1', status: 'SUBMITTED' }],
+      attempts: [], aq: [], questions: [], qlinks: [], assignmentQuestionDetails: [],
+      assignmentAnswers: [], answers: [], answersByRef: [], saved: [],
+    };
+    dbRender();
+  `);
+
+  // Chưa chọn bài: hiện đúng lời hướng dẫn về tiêu chí + chứng cứ, không phải bảng trống.
+  assert.ok(document.querySelector('.db-eval-help'));
+  assert.match(document.querySelector('.db-eval-help').textContent, /Câu không dẫn chiếu được căn cứ sẽ bị loại bỏ/);
+  assert.ok(document.querySelector('[data-act="evalApply"]'), 'nút mở bài làm');
+  assert.equal(document.querySelector('form[data-act="evalApply"]'), null, 'nút không nằm trong form (tránh submit)');
+
+  // Không có nút submit nào bị sinh ra ngoài ý muốn.
+  const selects = [...document.querySelectorAll('#db-ev-kind, #db-ev-work, #db-ev-student')];
+  assert.equal(selects.length, 3, 'ba ô chọn: loại bài, bài, học sinh');
+  assert.equal(document.querySelector('#db-ev-kind').getAttribute('name'), null, 'ô chọn không có name để không bị form gom nhầm');
+
+  // Gộp câu nhận xét: tối đa 4 câu, không lặp, giữ dấu câu.
+  const text = evalExpr('dbEvalCommentText(' + JSON.stringify(result) + ')');
+  const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  assert.ok(sentences.length <= 4, `tối đa 4 câu, nhận được ${sentences.length}`);
+  assert.ok(sentences.length >= 2);
+  assert.match(text, /Câu 1 \(MT1\)/);
+  assert.equal(new Set(sentences.map((s) => s.toLowerCase())).size, sentences.length, 'không lặp câu');
+
+  // Học sinh không thấy chức năng của giáo viên.
+  const studentView = evalExpr(`
+    (() => {
+      DB.me = { id: 's1', role: 'STUDENT', full_name: 'An' };
+      DB.page = 'eval_auto'; DB.arg = {}; DB.data = { members: [], profiles: {} };
+      return { page: dbNormalizeRouteForRole('eval_auto', {}, false).page, board: dbNormalizeRouteForRole('eval', {}, false).page,
+        html: DB_PAGES.eval_auto.view({ members: [], profiles: {} }) };
+    })()
+  `);
+  assert.equal(studentView.page, 'home', 'học sinh không vào được trang nhận xét từng bài');
+  assert.equal(studentView.board, 'home', 'học sinh không vào được bảng nhận xét lớp');
+  assert.match(studentView.html, /Chỉ giáo viên/, 'nếu mở trực tiếp vẫn bị chặn');
+});
+
+test('Nhận xét tự động dựng chứng cứ từ bài đã chấm: mỗi câu kèm đáp án, điểm và mục tiêu', async () => {
+  const { document, evalExpr } = createDomTestContext();
+  evalExpr(`
+    logged = true;
+    role = 'T';
+    sess = { email: 'gv@edu.vn', role: 'T', t: Date.now(), backend: true, userId: 't1' };
+    DB.me = { id: 't1', email: 'gv@edu.vn', full_name: 'GV', role: 'TEACHER' };
+    DB.classes = [{ id: 'c1', name: '10A1', grade: 10 }];
+    DB.classId = 'c1';
+    DB.course = { id: 'course-1', class_id: 'c1', title: 'Tin học' };
+    DB.notifs = [];
+    DB.page = 'eval_auto';
+    DB.arg = { kind: 'assignment', id: 'a1', student: 's1' };
+    DB.loading = false;
+    DB.loadError = '';
+    const qs = [
+      { id: 'q1', kind: 'SINGLE_CHOICE', content: 'Biến dùng để làm gì?', options: ['Lưu giá trị', 'Xoá tệp'], correct_answer: 0 },
+      { id: 'q2', kind: 'TRUE_FALSE', content: 'Câu lệnh if dùng để rẽ nhánh.', correct_answer: true },
+      { id: 'q3', kind: 'SHORT_ANSWER', content: 'Viết câu lệnh kiểm tra n > 0.', correct_answer: null },
+    ];
+    DB.data = {
+      members: [{ student_id: 's1' }], profiles: { s1: { full_name: 'Nguyễn Văn An' } },
+      topics: [], lessons: [{ id: 'l1', title: 'Bài 3: Biến' }],
+      objectives: [{ id: 'o1', code: 'MT1', description: 'Hiểu khái niệm biến', lesson_id: 'l1' },
+                   { id: 'o2', code: 'MT2', description: 'Vận dụng rẽ nhánh', lesson_id: 'l1' }],
+      questions: qs,
+      qlinks: [{ question_id: 'q1', objective_id: 'o1' }, { question_id: 'q2', objective_id: 'o2' }, { question_id: 'q3', objective_id: 'o2' }],
+      links: [{ assignment_id: 'a1', objective_id: 'o1' }, { assignment_id: 'a1', objective_id: 'o2' }],
+      assignments: [{ id: 'a1', title: 'Bài tập tuần 3', lesson_id: 'l1' }], assessments: [],
+      /* Liên kết câu ↔ bài: nguồn thứ tự và trọng số điểm. */
+      assignmentQuestions: [
+        { assignment_id: 'a1', question_id: 'q1', weight: 1, display_order: 1 },
+        { assignment_id: 'a1', question_id: 'q2', weight: 1, display_order: 2 },
+        { assignment_id: 'a1', question_id: 'q3', weight: 2, display_order: 3 },
+      ],
+      assignmentQuestionDetails: qs.map((q) => ({ ...q })),
+      submissions: [{ id: 'sub-1', assignment_id: 'a1', student_id: 's1', status: 'SUBMITTED' }],
+      assignmentAnswers: [
+        { submission_id: 'sub-1', question_id: 'q1', answer_content: 0, score: 1 },
+        { submission_id: 'sub-1', question_id: 'q2', answer_content: null, score: 0 },
+      ],
+      attempts: [], aq: [], answers: [], answersByRef: [], saved: [],
+    };
+    dbRender();
+  `);
+
+  // Ghép đúng 3 câu, 2 mục tiêu; câu chưa gắn mục tiêu riêng nhận mục tiêu của bài để không mất căn cứ.
+  const prep = JSON.parse(evalExpr(`JSON.stringify((() => {
+    const p = dbEvalPrepare('assignment', DB.data.assignments[0], 's1', DB.data);
+    return { qn: p.questions.length, on: p.objectives.length, max: p.questions.map((q) => q.max_score), obj: p.questions.map((q) => q.objective_ids) };
+  })())`));
+  assert.equal(prep.qn, 3, 'phải dựng đủ 3 câu từ bài đã chấm');
+  assert.deepEqual(prep.max, [1, 1, 2], 'trọng số điểm lấy từ assignment_questions');
+  assert.deepEqual(prep.obj, [['o1'], ['o2'], ['o2']], 'mục tiêu gắn theo từng câu');
+
+  // Bảng chứng cứ hiện đủ câu hỏi, câu trả lời của học sinh, đáp án, điểm và trạng thái.
+  /* Bảng đầu tiên trong khối “Chứng cứ gửi cho AI” là bảng chứng cứ từng câu;
+     bảng thứ hai (Độ phủ căn cứ) tổng hợp theo mục tiêu. */
+  const evidenceTable = document.querySelector('section[aria-labelledby="db-h-evq"] table');
+  const rows = [...evidenceTable.querySelectorAll('tbody tr')];
+  assert.equal(rows.length, 3, 'mỗi câu một dòng chứng cứ');
+  const first = rows[0].textContent.replace(/\s+/g, ' ').trim();
+  assert.match(first, /Biến dùng để làm gì/);
+  assert.match(first, /MT1/, 'dòng chứng cứ phải nêu mã mục tiêu');
+  assert.match(first, /1\/1/, 'phải nêu điểm của câu');
+  assert.match(first, /Đúng/);
+  /* Câu bỏ trống phải ghi rõ “Bỏ trống”, câu chưa chấm ghi “Chưa chấm” — không tự cho 0 điểm. */
+  assert.match(rows[1].textContent, /Bỏ trống/);
+  assert.match(rows[2].textContent, /Chưa chấm/);
+  /* Bảng thứ hai gom căn cứ theo mục tiêu để giáo viên thấy mục tiêu nào chưa có câu. */
+  const coverage = [...document.querySelectorAll('section[aria-labelledby="db-h-evq"] table')][1];
+  assert.ok(coverage, 'có bảng độ phủ căn cứ theo mục tiêu');
+  assert.equal(coverage.querySelectorAll('tbody tr').length, 2, 'mỗi mục tiêu một dòng');
 });

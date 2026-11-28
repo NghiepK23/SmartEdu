@@ -447,7 +447,7 @@ function dbNormalizeRouteForRole(page, arg, isTeacher) {
     return { page: p, arg: clean, changed };
   }
   if (p === 'content') return { page: 'lessons', arg: {}, changed: true };
-  if (p === 'questions' || p === 'ai' || p === 'trash' || p === 'history') {
+  if (p === 'questions' || p === 'ai' || p === 'trash' || p === 'history' || p === 'eval_auto' || p === 'eval') {
     return { page: 'home', arg: {}, changed: true };
   }
   if ('edit' in clean) {

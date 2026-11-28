@@ -284,6 +284,18 @@ Lưu ý bảo mật của backend:
 - **Lịch & việc cần làm** tự động chốt theo hạn nộp và trạng thái chấm.
 - **Báo cáo tiến bộ**: tổng hợp + chi tiết từng học sinh, xuất **Excel** (kể cả sheet
   Bảng điểm), **Word** và **in báo cáo** (bản in đã tối ưu cho máy in).
+- **Nhận xét tự động bài làm** (bài tập và bài kiểm tra): máy chủ tính trạng thái
+  *Hoàn thành tốt / Hoàn thành / Chưa hoàn thành* và *Tốt / Đạt / Cần cố gắng* **bằng điểm
+  từng câu đã chấm** — mô hình chỉ diễn đạt lại chứng cứ thành câu văn. Mỗi câu nhận xét phải
+  dẫn mã câu hỏi hoặc mục tiêu và mọi con số phải có trong bài chấm; câu chung chung, câu nêu
+  số liệu không tồn tại bị **lọc bỏ ở máy chủ** (ghi lại lý do) trước khi giáo viên duyệt.
+  Mục tiêu không có câu nào được chấm sẽ ghi *“chưa đủ căn cứ”* thay vì bịa nhận xét.
+  Gọi mô hình bằng **API key Gemini của chính giáo viên**; chưa có key hoặc mô hình lỗi vẫn
+  trả nhận xét dự phòng có số liệu. Kết quả duyệt được lưu ở `work_evaluations`.
+- **Bảng nhận xét theo lớp**: bảng *STT · Họ và tên · Học tập · Phẩm chất, năng lực · Nhận xét*
+  đúng mẫu nhà trường (mã HS1001…, dòng tiêu đề xanh “NHẬN XÉT HỌC SINH · LỚP … | CHUNG CÁC MÔN HỌC”),
+  mỗi em lấy bản đã duyệt mới nhất, em chưa duyệt để trống thay vì nhận xét chung;
+  xuất **Excel** và **Word** theo đúng bố cục bảng.
 - **Thùng rác**: xóa mềm chủ đề/bài học/bài tập/câu hỏi và **khôi phục** lại.
 - Xem lịch sử chơi của lớp; mức độ nắm vững, lỗ hổng kiến thức, gợi ý học tập;
   thông báo **Realtime** (tự cập nhật chuông, tự fallback polling 10 giây).

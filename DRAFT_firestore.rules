@@ -600,6 +600,31 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    /* Nhận xét tự động đã duyệt, lưu cạnh bài nộp / lượt làm.
+       Phần `result` do máy chủ tính (số liệu) + mô hình viết (câu nhận xét có chứng cứ);
+       giáo viên có thể sửa trước khi duyệt. Tài liệu chỉ đọc được bởi giáo viên chủ lớp và
+       học sinh của chính bản ghi đó — không ai đọc được nhận xét của bạn khác. */
+    function isValidWorkEvaluation(data) {
+      return data.keys().hasAll(['id', 'class_id', 'teacher_id', 'ref_type', 'ref_id', 'student_id', 'work_id', 'result', 'approved', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'class_id', 'teacher_id', 'ref_type', 'ref_id', 'student_id', 'work_id', 'work_title', 'engine', 'model', 'result', 'approved', 'edited', 'approved_at', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.class_id)
+        && isValidId(data.teacher_id)
+        && isValidId(data.ref_id)
+        && isValidId(data.student_id)
+        && isValidId(data.work_id)
+        && data.ref_type in ['assignment_submission', 'assessment_attempt']
+        && isOptStr(data, 'work_title', 300)
+        && isOptStr(data, 'engine', 40)
+        && isOptStr(data, 'model', 80)
+        && isOptStr(data, 'approved_at', 40)
+        && isOptBool(data, 'approved')
+        && isOptBool(data, 'edited')
+        && data.result is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidMasterySnapshot(data) {
       return data.keys().hasAll(['id', 'class_id', 'teacher_id', 'student_id', 'objective_id', 'mastery_score', 'evidence_count', 'recorded_at', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['id', 'class_id', 'teacher_id', 'student_id', 'objective_id', 'mastery_score', 'evidence_count', 'recorded_at', 'createdAt', 'updatedAt'])
@@ -1890,6 +1915,27 @@ service cloud.firestore {
         && isServerUpdated(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'error_message', 'updatedAt']);
       allow delete: if isVerifiedUser() && isValidId(jobId) && existing().teacher_id == request.auth.uid;
+    }
+
+    /* Nhận xét tự động đã duyệt: mỗi bài nộp / lượt làm có đúng một bản ghi (id = ref_id),
+       nên lưu lại là ghi đè bản cũ. Học sinh đọc được nhận xét của chính mình. */
+    match /work_evaluations/{evalId} {
+      allow get: if isSignedIn() && isValidId(evalId) && (
+        existing().student_id == request.auth.uid || existing().teacher_id == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        existing().student_id == request.auth.uid || existing().teacher_id == request.auth.uid
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(evalId)
+        && isValidWorkEvaluation(incoming())
+        && incoming().id == evalId
+        && incoming().teacher_id == request.auth.uid
+        && incoming().approved == true
+        && isServerCreated(incoming())
+        && isClassTeacher(incoming().class_id);
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(evalId) && existing().teacher_id == request.auth.uid;
     }
 
     match /game_sessions/{sessionId} {

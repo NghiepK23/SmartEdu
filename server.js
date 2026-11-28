@@ -12,6 +12,17 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+/* Lõi nhận xét tự động bài làm: tính số liệu bằng máy, mô hình chỉ viết lại chứng cứ. */
+import {
+  EVAL_CFG,
+  EVALUATION_SCHEMA,
+  buildEvaluationPrompt,
+  composeEvaluation,
+  evaluationFallbackAi,
+  limitEvidence,
+  normalizeEvaluationInput,
+  workStats,
+} from './server-evaluation.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1454,6 +1465,91 @@ export function createApp(options = {}) {
       });
     }
   });
+
+  /* ===== Nhận xét tự động bài làm (bài tập / bài kiểm tra) =====
+     - Ngưỡng xếp loại công khai để giao diện hiển thị đúng quy tắc đang dùng.
+     - Một endpoint duy nhất: tính số liệu bằng máy → mô hình viết câu nhận xét theo
+       từng chứng cứ → lọc bỏ câu không có căn cứ → trả kết quả kèm danh sách câu bị loại.
+     - Dùng API key cá nhân của giáo viên (đã lưu ở /api/ai/key, giải mã tại máy chủ);
+       không có key thì trả bản nhận xét dự phòng có chứng cứ để giáo viên vẫn dùng được. */
+  app.get('/api/ai/evaluate/config', (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({ bands: EVAL_CFG.bands, objectiveBands: EVAL_CFG.objectiveBands, limits: EVAL_CFG.limits });
+  });
+
+  app.post('/api/ai/evaluate', (req, res) => withAiAuth(req, res, async ({ auth }) => {
+    let apiKeyForRedaction = '';
+    const body = isRecord(req.body) ? req.body : {};
+    const payload = normalizeEvaluationInput(body);
+    if (!payload.questions.length) {
+      return res.status(400).json({ error: 'Bài làm chưa có câu hỏi nào để nhận xét.' });
+    }
+    if (!payload.objectives.length) {
+      return res.status(400).json({ error: 'Bài làm chưa gắn mục tiêu học tập nào nên không có căn cứ để nhận xét.' });
+    }
+    if (payload.payload_chars > 120_000) {
+      return res.status(400).json({ error: 'Bài làm quá lớn để nhận xét trong một lượt; hãy chia nhỏ bài tập.' });
+    }
+    const limited = limitEvidence(payload);
+    const stats = workStats(limited.questions);
+    const prompt = buildEvaluationPrompt({ ...limited, stats });
+    /* Chưa có key thì trả bản dự phòng thay vì chặn giáo viên. */
+    let key = '';
+    try {
+      const resolved = await resolveUserApiKey({ projectId: firebaseProjectId, databaseId: firebaseDatabaseId, uid: auth.uid, token: auth.token });
+      key = resolved.apiKey || '';
+    } catch (_) {
+      key = (process.env.GEMINI_API_KEY || '').trim();
+    }
+    if (!key) {
+      return res.json({
+        result: composeEvaluation({ ...limited, ai: evaluationFallbackAi(limited.questions, limited.objectives) }),
+        engine: 'fallback',
+        reason: 'Chưa lưu API key Gemini nên chưa gọi mô hình; nhận xét lấy từ chính các chứng cứ đã chấm.',
+      });
+    }
+    try {
+      const { ai } = getGeminiClient(key);
+      apiKeyForRedaction = key;
+      const configuredModel = (process.env.GEMINI_EVAL_MODEL || process.env.GEMINI_MODEL || '').trim();
+      const model = /^[a-zA-Z0-9._-]+$/.test(configuredModel) && !/^gemini-(1\.5|2\.0|pro)/i.test(configuredModel)
+        ? configuredModel
+        : AI_MODELS.BALANCED;
+      const response = await withGeminiRetry(() => ai.models.generateContent({
+        model,
+        contents: `${prompt.system}\n\n${prompt.user}`,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: EVALUATION_SCHEMA,
+        },
+      }));
+      const text = String(response.text ?? '').trim();
+      if (!text) throw new Error('Mô hình không trả về nội dung nhận xét; hãy thử lại.');
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw new Error('Mô hình trả về dữ liệu không đúng định dạng; hãy thử lại.');
+      }
+      return res.json({
+        result: composeEvaluation({ ...limited, ai: parsed }),
+        engine: 'gemini',
+        model,
+      });
+    } catch (error) {
+      /* Lỗi mô hình không được làm mất nhận xét của giáo viên: trả bản dự phòng có chứng cứ
+         kèm lý do để giao diện báo đúng. */
+      const err = sanitizeAiError(error, apiKeyForRedaction);
+      /* sanitizeAiError trả {status, code, message}; route này trả gói {error} cho giao diện
+         nên phải lấy err.message, không phải cả đối tượng. */
+      if (err.status === 401) return res.status(401).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
+      return res.json({
+        result: composeEvaluation({ ...limited, ai: { objectives: [], strengths: [], improvements: [], summary: '' } }),
+        engine: 'fallback',
+        reason: err.message,
+      });
+    }
+  }));
 
   /* ===== Adaptive Practice APIs (Staircase + Secure Grading + Mastery Recalc) ===== */
   const PRACTICE_LEVELS = ['EASY', 'MEDIUM', 'HARD'];

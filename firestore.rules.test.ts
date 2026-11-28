@@ -112,6 +112,15 @@ export const DIRTY_DOZEN_CASES = [
     expectedRuleGuard: 'createdAt == request.time',
   },
   {
+    id: 13,
+    name: 'Student writing a self-approved work evaluation (teacher verdict forge)',
+    path: 'work_evaluations/sub-1',
+    op: 'create',
+    auth: { uid: 'stu-1', token: { email_verified: true } },
+    payload: { id: 'sub-1', class_id: 'cls-1', teacher_id: 'stu-1', ref_type: 'assignment_submission', ref_id: 'sub-1', student_id: 'stu-1', work_id: 'asg-1', result: {}, approved: true },
+    expectedRuleGuard: 'incoming().teacher_id == request.auth.uid',
+  },
+  {
     id: 12,
     name: 'Blanket list query scraping on profiles and questions',
     path: 'profiles',
