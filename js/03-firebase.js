@@ -3022,10 +3022,15 @@ const EducMindDB = (() => {
     evalConfig: () => apiFetch('GET', '/api/ai/evaluate/config'),
 
     /* Bản nhận xét đã duyệt, lưu cạnh bài nộp/lượt làm để mở lại không phải gọi mô hình. */
+    /* Nhận xét đã duyệt liên quan tới các bài nộp/lượt làm này.
+       Giáo viên đọc theo `teacher_id`, học sinh đọc theo `student_id` (Firestore Rules cho phép
+       đúng hai chủ thể đó), và chỉ nhận bản đã duyệt. */
     listWorkEvaluations: (refIds) => safeWrap(async () => {
       const set = new Set(refIds || []);
       if (!set.size) return [];
-      return (await queryByField('work_evaluations', 'teacher_id', me())).filter((e) => set.has(e.ref_id));
+      const field = isTeacherRole() ? 'teacher_id' : 'student_id';
+      return (await queryByField('work_evaluations', field, me()))
+        .filter((e) => e && e.approved !== false && set.has(e.ref_id));
     }, OperationType.LIST, 'work_evaluations'),
 
     saveWorkEvaluation: (row) => safeWrap(async () => {
@@ -3050,6 +3055,19 @@ const EducMindDB = (() => {
         createdAt: ts,
         updatedAt: ts,
       }, { merge: false });
+      /* Báo cho học sinh biết nhận xét bài làm của mình đã sẵn sàng.
+         Lỗi thông báo không được làm hỏng việc lưu nhận xét của giáo viên. */
+      if (row.student_id && row.approved !== false) {
+        await createNotificationForUser(
+          row.student_id,
+          'WORK_EVALUATED',
+          `Nhận xét bài làm: ${row.work_title || 'bài làm'}`,
+          'Giáo viên đã gửi nhận xét cho bài làm của em.',
+          row.ref_type === 'assessment_attempt'
+            ? { page: 'assessments', id: row.work_id, attempt: row.ref_id, class_id: row.class_id }
+            : { page: 'assignments', id: row.work_id, class_id: row.class_id },
+        ).catch((error) => console.warn('notify_work_evaluated:', error.message));
+      }
       return await getById('work_evaluations', id);
     }, OperationType.WRITE, 'work_evaluations'),
 

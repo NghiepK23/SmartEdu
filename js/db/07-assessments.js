@@ -33,6 +33,9 @@ DB_PAGES.assessments = {
       const [aq, questions, roster] = await Promise.all([dbCallIn(EducMindDB.listAssessmentQuestions, ids), DB.course ? dbCall(EducMindDB.listQuestions(DB.course.id)) : [], dbLoadRoster()]);
       Object.assign(out, { aq, questions, ...roster });
       if (out.review) out.answers = await dbCallIn(EducMindDB.listAnswers, [DB.arg.attempt]);
+    } else {
+      /* Học sinh: nhận xét đã duyệt của chính mình cho lượt làm đang xem. */
+      out.myEvaluations = await dbEvalStudentLoad({ attempts: DB.arg.attempt ? attempts.filter((t) => t.id === DB.arg.attempt) : [] });
     }
     return out;
   },
@@ -461,7 +464,7 @@ function dbAttemptReview(d, e) {
     <div class="facts"><div><span>${t.status === 'GRADED' ? 'Tổng điểm' : 'Điểm đã có'}</span><b>${dbNum(t.status === 'GRADED' ? t.total_score : got)} / ${dbNum(total)}</b></div><div><span>Số câu</span><b>${d.review.length}</b></div>
       ${t.status === 'SUBMITTED' ? `<div><span>Còn chờ chấm</span><b>${d.review.filter((r) => r.score == null).length} câu</b></div>` : ''}</div>
     ${!T ? `<p class="muted">Đáp án đúng không hiển thị ở đây. Câu trắc nghiệm được chấm tự động; câu trả lời ngắn và tự luận do giáo viên chấm.</p>` : ''}
-  </section>${items}`;
+  </section>${!T ? dbEvalStudentPanel(dbEvalStudentRecord(d.myEvaluations, t.id)) : ''}${items}`;
 }
 DB_ACT.gradeAnswer = (form) => dbRun(form, async (v) => {
   if (v.score === '') throw new Error('Nhập điểm.');
@@ -495,7 +498,7 @@ function dbAssessmentStudentList(d) {
           <span><small>${best != null ? 'Điểm cao nhất' : 'Điểm tối đa'}</small><b>${best != null ? dbNum(best) : dbNum(total)} / ${dbNum(total)} điểm</b></span>
         </div>
         ${att.some((t) => t.status === 'SUBMITTED') ? `<p class="db-assessment-pending-note">Đã nộp, đang chờ giáo viên chấm.</p>` : ''}</div>
-      <div class="row">${state}${action}${att.length ? dbBtn('Xem kết quả', 'go', { page: 'assessments', id: e.id }, 'light') : ''}</div></div>
+      <div class="row">${state}${dbEvalStudentBadge((att || []).map((t) => dbEvalStudentRecord(d.myEvaluations, t.id)).find(Boolean))}${action}${att.length ? dbBtn('Xem kết quả', 'go', { page: 'assessments', id: e.id }, 'light') : ''}</div></div>
     </article>`;
   }).join('');
   return `<section class="panel" aria-labelledby="db-h-se"><h2 id="db-h-se">Bài kiểm tra của lớp</h2>
@@ -508,7 +511,7 @@ function dbAssessmentStudentDetail(d, e) {
   const aq = (d.aq || []).filter((x) => x.assessment_id === e.id), total = aq.reduce((s, x) => s + Number(x.weight || 0), 0);
   const rows = att.map((t) => `<tr><th scope="row">Lượt ${h(t.attempt_number)}</th><td>${dbDateTime(t.started_at)}</td><td>${t.submitted_at ? dbDateTime(t.submitted_at) : '—'}</td><td>${dbAttemptPill(t)}</td>
       <td>${t.total_score == null ? '<span class="muted">—</span>' : '<b>' + dbNum(t.total_score) + '</b>'}</td>
-      <td class="db-cell-actions">${t.status === 'IN_PROGRESS' ? dbBtn('Làm tiếp', 'startExam', { id: e.id, resume: 1 }, 'mini') : dbBtn('Xem bài làm', 'go', { page: 'assessments', id: e.id, attempt: t.id }, 'light mini')}</td></tr>`);
+      <td class="db-cell-actions">${t.status === 'IN_PROGRESS' ? dbBtn('Làm tiếp', 'startExam', { id: e.id, resume: 1 }, 'mini') : `<div class="row">${dbEvalStudentBadge(dbEvalStudentRecord(d.myEvaluations, t.id))}${dbBtn('Xem bài làm', 'go', { page: 'assessments', id: e.id, attempt: t.id }, 'light mini')}</div>`}</td></tr>`);
   return `<section class="panel db-student-assessment-detail" aria-labelledby="db-h-sx">
     <div class="row between"><div><h2 id="db-h-sx">${h(e.title)}</h2><p class="lead">${deleted ? 'Đã xóa mềm · chỉ đọc' : dbWindowText(e) + ' · ' + (w === 'SOON' ? 'Chưa mở' : w === 'CLOSED' ? 'Đã đóng' : 'Đang mở')}</p></div>
       <div class="row">${dbBtn('Về danh sách', 'go', { page: 'assessments' }, 'light')}${!deleted && !live && w === 'OPEN' && left > 0 ? dbBtn(att.length ? 'Làm lại' : 'Bắt đầu làm bài', 'startExam', { id: e.id }) : ''}</div></div>

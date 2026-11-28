@@ -259,6 +259,9 @@ Không dùng mật khẩu/API key thật trong test data. Khôi phục môi trư
 | EVAL-06 | P1 | Giáo viên sửa câu nhận xét và duyệt; tải lại trang; mở lại bài làm. | Bản đã sửa được lưu (có `edited`), mở lại không gọi lại mô hình; số liệu máy tính không bị sửa theo câu văn. |
 | EVAL-07 | P1 | Mở bảng nhận xét theo lớp có 9 học sinh, 3 em đã duyệt. | Đúng 5 cột mẫu giấy, mã HS1001…, hàng chưa duyệt để trống/gạch ngang — **không** có nhận xét chung; không trùng lặp nhận xét giữa học sinh. |
 | EVAL-08 | P1 | Xuất bảng ra Excel và Word; mở tệp bằng ứng dụng văn phòng. | Tệp mở được, tiêu đề “NHẬN XÉT HỌC SINH · LỚP …”, đúng cột và đúng câu đã duyệt, tiếng Việt không lỗi encoding. |
+| EVAL-09 | P0 | Học sinh mở bài tập đã được giáo viên duyệt nhận xét. | Trang kết quả có khối “Nhận xét bài làm của em”: điểm, trạng thái học tập/phẩm chất kèm lý do, điều làm tốt/cần cố gắng, nhận xét từng mục tiêu; phần chứng cứ đóng sẵn, bấm mới mở. |
+| EVAL-10 | P0 | Học sinh mở “Xem bài làm” của bài kiểm tra đã được duyệt. | Khối nhận xét hiện dưới phần kết quả của lượt làm; danh sách bài kiểm tra và danh sách bài tập có nhãn “Đã có nhận xét”. |
+| EVAL-11 | P1 | Bài chưa được duyệt, bài chỉ mới chấm điểm, hoặc nhận xét của học sinh khác. | Không hiện khối và không hiện nhãn; câu bị loại ở máy chủ (`rejected`) và lý do nội bộ không bao giờ xuất hiện trên giao diện học sinh. |
 
 ### 3.12. Lịch, thông báo, thùng rác, lịch sử — G13/G16/G17/H11/H12
 

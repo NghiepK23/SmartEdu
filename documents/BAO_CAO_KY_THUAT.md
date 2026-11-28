@@ -167,6 +167,7 @@ Hệ thống có **2 đối tượng người dùng chính** phân biệt bằng
 | FR-28 | Xem lịch sử chơi trò chơi của lớp | Giáo viên |
 | FR-29 | Nhận xét tự động bài làm bằng AI: mỗi câu nhận xét phải dẫn chứng cứ (mã câu hỏi hoặc mục tiêu); trạng thái học tập/phẩm chất tính bằng điểm từng câu; câu chung chung hoặc số liệu không có trong bài chấm bị loại ở máy chủ; dùng API key Gemini của giáo viên | Giáo viên |
 | FR-30 | Bảng nhận xét theo lớp đúng mẫu nhà trường (STT, họ tên + mã HS, học tập, phẩm chất/năng lực, nhận xét); xuất Excel và Word | Giáo viên |
+| FR-31 | Học sinh xem nhận xét bài làm của chính mình (bài tập và bài kiểm tra): điểm, trạng thái học tập/phẩm chất kèm lý do, điều làm tốt/cần cố gắng, nhận xét từng mục tiêu kèm chứng cứ; chỉ bản đã duyệt, có nhãn báo trong danh sách | Học sinh |
 
 ### 3.2. Yêu cầu phi chức năng (Non-Functional Requirements)
 

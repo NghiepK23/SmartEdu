@@ -160,6 +160,7 @@ function createDomTestContext(opts = {}) {
     'js/db/18-class-overview.js',
     'js/db/19-evaluation.js',
     'js/db/20-eval-board.js',
+    'js/db/21-eval-student.js',
   ];
   for (const rel of scripts) {
     const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -2127,4 +2128,185 @@ test('Nhận xét tự động dựng chứng cứ từ bài đã chấm: mỗi 
   const coverage = [...document.querySelectorAll('section[aria-labelledby="db-h-evq"] table')][1];
   assert.ok(coverage, 'có bảng độ phủ căn cứ theo mục tiêu');
   assert.equal(coverage.querySelectorAll('tbody tr').length, 2, 'mỗi mục tiêu một dòng');
+});
+
+test('Học sinh thấy nhận xét bài làm của mình: điểm, hai trạng thái, câu nhận xét kèm căn cứ', async () => {
+  const { document, evalExpr } = createDomTestContext();
+  const result = {
+    stats: { total: 3, graded: 2, answered: 1, blank: 1, ungraded: 1, max_total: 2, score_total: 1, score10: 5, ratio: 0.5, band: 'PASS', band_label: 'Hoàn thành', completion: 0.33 },
+    quality: { code: 'BELOW', label: 'Cần cố gắng', tone: 'bad', reason: 'Điểm đạt 0,5, nhưng còn 1/2 câu bỏ trống nên hạ một bậc.' },
+    work: { title: 'Bài tập tuần 3' },
+    objectives: [{
+      objective_id: 'o1', objective_code: 'MT1', objective_description: 'Hiểu khái niệm biến',
+      lesson_title: 'Bài 3: Biến', comment: 'Câu 1 (MT1) chọn đúng đáp án nên em đạt 1/1 điểm.',
+      evidence: ['Câu 1: trả lời “A. Lưu giá trị”, đạt 1/1 điểm; đáp án đúng: A. Lưu giá trị.'],
+      suggestion: 'Giữ vững cách nhận diện kiểu dữ liệu.', band_label: 'Tốt', score10: 10,
+    }],
+    strengths: ['Câu 1 (MT1) đạt điểm tuyệt đối nên em nắm được cách dùng biến.'],
+    improvements: ['Câu 2 (MT2) bỏ trống nên cần ôn lại cấu trúc rẽ nhánh.'],
+    summary: 'Bài làm đạt 1/2 điểm với 1/2 câu đã chấm.',
+    no_evidence: [{ objective_id: 'o3', objective_code: 'MT3', comment: 'Chưa đủ căn cứ: bài làm không có câu nào gắn với mục tiêu MT3 được chấm điểm.' }],
+    comments: [], rejected: [{ scope: 'OBJECTIVE', text: 'Em làm tốt lắm.', reason: 'thiếu căn cứ' }],
+  };
+  evalExpr(`
+    logged = true;
+    role = 'S';
+    sess = { email: 'hs@edu.vn', role: 'S', t: Date.now(), backend: true, userId: 's1' };
+    DB.me = { id: 's1', email: 'hs@edu.vn', full_name: 'Nguyễn Văn An', role: 'STUDENT' };
+    DB.classes = [{ id: 'c1', name: '10A1', grade: 10 }];
+    DB.classId = 'c1';
+    DB.course = { id: 'course-1', class_id: 'c1', title: 'Tin học' };
+    DB.notifs = [];
+    DB.page = 'assignments';
+    DB.arg = { id: 'a1' };
+    DB.loading = false;
+    DB.loadError = '';
+    DB.data = {
+      members: [{ student_id: 's1' }], profiles: { s1: { full_name: 'Nguyễn Văn An' } },
+      lessons: [{ id: 'l1', title: 'Bài 3: Biến' }], topics: [], objectives: [],
+      assignments: [{ id: 'a1', title: 'Bài tập tuần 3', lesson_id: 'l1', max_score: 2, open_at: '2026-11-01T00:00:00Z', close_at: '2026-12-01T00:00:00Z', status: 'PUBLISHED' }],
+      links: [], criteria: [], rubricScores: [],
+      submissions: [{ id: 'sub-1', assignment_id: 'a1', student_id: 's1', status: 'SUBMITTED', score: 1, graded_at: '2026-11-20T09:00:00Z', feedback: 'Cố gắng thêm phần rẽ nhánh nhé.' }],
+      assignmentQuestions: [], assignmentAnswers: [], questions: [], qlinks: [],
+      assignmentQuestionDetails: [], studentQuestions: [],
+      myEvaluations: [{ id: 'sub-1', ref_id: 'sub-1', student_id: 's1', approved: true, approved_at: '2026-11-20T09:00:00Z', work_title: 'Bài tập tuần 3', result: ${JSON.stringify(result)} }],
+    };
+    dbRender();
+  `);
+
+  const panel = document.querySelector('.db-eval-mine');
+  assert.ok(panel, 'học sinh phải thấy khối nhận xét bài làm của mình');
+  assert.match(panel.textContent, /Nhận xét bài làm của em/);
+  assert.match(panel.textContent, /Bài tập tuần 3/);
+
+  // Điểm + hai trạng thái, đều là nhãn đã tính bằng số ở máy chủ.
+  const stats = [...panel.querySelectorAll('.db-eval-summary .db-rep-stat')];
+  assert.equal(stats.length, 3, 'ba ô: điểm, học tập, phẩm chất');
+  assert.match(stats[0].textContent, /1\/2/);
+  assert.match(stats[1].textContent, /Hoàn thành/);
+  assert.match(stats[2].textContent, /Cần cố gắng/);
+  assert.match(stats[2].textContent, /1\/2 câu bỏ trống/, 'nói rõ vì sao bị hạ bậc');
+
+  // Nhận xét theo mục tiêu + căn cứ mở ra được — học sinh thấy vì sao thầy cô nhận xét vậy.
+  assert.match(panel.textContent, /Câu 1 \(MT1\) chọn đúng đáp án/);
+  const evidence = panel.querySelector('.db-eval-evidence');
+  assert.ok(evidence, 'có phần căn cứ');
+  assert.match(evidence.textContent, /A\. Lưu giá trị/, 'căn cứ nêu đúng câu trả lời của em');
+  assert.ok(evidence.querySelector('summary'), 'căn cứ thu gọn, mở được');
+  assert.equal(evidence.hasAttribute('open'), false, 'mặc định thu gọn cho gọn màn hình');
+
+  // Hai cột điểm mạnh / cần cố gắng.
+  assert.match(panel.textContent, /Em làm tốt/);
+  assert.match(panel.textContent, /Câu 1 \(MT1\) đạt điểm tuyệt đối/);
+  assert.match(panel.textContent, /Em cần cố gắng/);
+  assert.match(panel.textContent, /Câu 2 \(MT2\) bỏ trống/);
+
+  // Mục tiêu chưa đủ căn cứ được nói rõ, không bịa nhận xét.
+  assert.match(panel.textContent, /chưa đủ căn cứ/i);
+
+  // Câu bị máy chủ loại và lý do kỹ thuật KHÔNG hiện cho học sinh.
+  assert.equal(/Em làm tốt lắm\./.test(panel.textContent), false, 'câu bị loại không tới tay học sinh');
+  assert.equal(/thiếu căn cứ\./.test(panel.textContent), false, 'lý do loại câu là thông tin nội bộ');
+
+  // Không có bản duyệt thì không hiện khối nào (không gợi ý sai là đã có nhận xét).
+  const empty = evalExpr(`dbEvalStudentPanel(dbEvalStudentRecord([], 'sub-1'))`);
+  assert.equal(empty, '');
+  const none = evalExpr(`dbEvalStudentPanel(null)`);
+  assert.equal(none, '');
+});
+
+test('Học sinh thấy nhận xét của lượt làm bài kiểm tra, và danh sách có nhãn báo đã có nhận xét', async () => {
+  const { document, evalExpr } = createDomTestContext();
+  const result = {
+    stats: { total: 2, graded: 2, answered: 2, blank: 0, ungraded: 0, max_total: 2, score_total: 2, score10: 10, ratio: 1, band: 'EXCELLENT', band_label: 'Hoàn thành tốt', completion: 1 },
+    quality: { code: 'EXCELLENT', label: 'Tốt', tone: 'good', reason: 'Điểm đạt 1 trên 2 câu đã chấm.' },
+    work: { title: 'Kiểm tra 15 phút' },
+    objectives: [{ objective_id: 'o1', objective_code: 'MT1', objective_description: 'Hiểu biến', comment: 'Câu 1 (MT1) đúng nên em đạt 1/1 điểm.', evidence: ['Câu 1 đúng.'], band_label: 'Tốt', score10: 10 }],
+    strengths: ['Câu 1 (MT1) làm đúng hoàn toàn.'], improvements: [], summary: 'Bài làm đạt 2/2 điểm.', no_evidence: [],
+  };
+  evalExpr(`
+    logged = true; role = 'S'; sess = { email: 'hs@edu.vn', role: 'S', t: Date.now(), backend: true, userId: 's1' };
+    DB.me = { id: 's1', email: 'hs@edu.vn', full_name: 'An', role: 'STUDENT' };
+    DB.classes = [{ id: 'c1', name: '10A1' }]; DB.classId = 'c1';
+    DB.course = { id: 'course-1', class_id: 'c1', title: 'Tin học' }; DB.notifs = [];
+    DB.page = 'assessments'; DB.arg = { id: 'e1', attempt: 't1' }; DB.loading = false; DB.loadError = '';
+    DB.data = {
+      members: [], profiles: {}, lessons: [{ id: 'l1', title: 'Bài 3' }], topics: [], objectives: [],
+      assessments: [{ id: 'e1', title: 'Kiểm tra 15 phút', lesson_id: 'l1', max_attempts: 2, duration_minutes: 15, status: 'PUBLISHED', open_at: '2026-11-01T00:00:00Z', close_at: '2026-12-01T00:00:00Z' }],
+      attempts: [{ id: 't1', assessment_id: 'e1', student_id: 's1', attempt_number: 1, status: 'GRADED', total_score: 2, started_at: '2026-11-20T08:00:00Z', submitted_at: '2026-11-20T08:12:00Z' }],
+      review: [{ question_id: 'q1', content: 'Câu hỏi', kind: 'SINGLE_CHOICE', options: ['A', 'B'], weight: 1, score: 1, answer_content: 0 }],
+      answers: [], aq: [], questions: [], links: [], criteria: [], rubricScores: [], submissions: [], extra: [],
+      myEvaluations: [{ id: 't1', ref_id: 't1', student_id: 's1', approved: true, approved_at: '2026-11-21T09:00:00Z', result: ${JSON.stringify(result)} }],
+    };
+    dbRender();
+  `);
+  const panel = document.querySelector('.db-eval-mine');
+  assert.ok(panel, 'học sinh thấy nhận xét của lượt làm bài kiểm tra');
+  assert.match(panel.textContent, /Hoàn thành tốt/);
+  assert.match(panel.textContent, /Câu 1 \(MT1\) đúng/);
+
+  // Danh sách bài kiểm tra: có nhãn “Đã có nhận xét” để em biết mà vào xem.
+  const listHtml = evalExpr(`
+    (() => {
+      DB.arg = {}; DB.data.myEvaluations = [{ id: 't1', ref_id: 't1', approved: true, result: { stats: {} } }];
+      DB.data.aq = [{ assessment_id: 'e1', weight: 1 }];
+      return dbAssessmentStudentList(DB.data);
+    })()
+  `);
+  assert.match(listHtml, /Đã có nhận xét/);
+});
+
+test('Nhận xét của học sinh: chỉ lấy bản của mình, chỉ bản đã duyệt, không lộ của bạn khác', async () => {
+  const { evalExpr } = createDomTestContext();
+  const result = (title) => ({
+    stats: { total: 1, graded: 1, answered: 1, blank: 0, ungraded: 0, max_total: 1, score_total: 1, score10: 10, ratio: 1, band: 'EXCELLENT', band_label: 'Hoàn thành tốt', completion: 1 },
+    quality: { code: 'EXCELLENT', label: 'Tốt', tone: 'good', reason: '' },
+    work: { title }, objectives: [], strengths: [], improvements: [], summary: '', no_evidence: [],
+  });
+  const out = JSON.parse(evalExpr(`JSON.stringify((() => {
+    const list = [
+      { id: 'sub-1', ref_id: 'sub-1', student_id: 's1', approved: true, result: ${JSON.stringify(result('Của em'))} },
+      { id: 'sub-2', ref_id: 'sub-2', student_id: 's2', approved: true, result: ${JSON.stringify(result('Của bạn khác'))} },
+    ];
+    return {
+      mine: !!dbEvalStudentRecord(list, 'sub-1'),
+      other: dbEvalStudentRecord(list, 'sub-2'),
+      missing: dbEvalStudentRecord(list, 'sub-khong-co'),
+      noId: dbEvalStudentRecord(list, ''),
+    };
+  })())`));
+  assert.equal(out.mine, true, 'lấy được bản nhận xét của chính em');
+  assert.equal(out.missing, null, 'không có bản nào thì trả null, không dựng khối rỗng');
+  assert.equal(out.noId, null);
+
+  /* Bản chưa duyệt không bao giờ hiển thị cho học sinh (dù Rules đã chặn bằng `approved == true`
+     khi tạo, lớp giao diện vẫn phải tự bảo vệ). */
+  const unapproved = JSON.parse(evalExpr(`JSON.stringify((() => {
+    const rec = { id: 'sub-1', ref_id: 'sub-1', approved: false, result: ${JSON.stringify(result('Nháp'))} };
+    return { panel: dbEvalStudentPanel(rec) };
+  })())`));
+  assert.equal(unapproved.panel, '', 'bản nháp chưa duyệt không hiện');
+
+  /* Không có kết quả (result rỗng) cũng không hiện khối. */
+  const blank = evalExpr(`dbEvalStudentPanel({ id: 'sub-1', ref_id: 'sub-1', approved: true, result: null })`);
+  assert.equal(blank, '');
+
+  /* Nội dung do mô hình soạn vẫn phải escape khi hiển thị cho học sinh.
+     Kiểm tra ở mức DOM: thẻ/atm c.hợp lệ của giao diện (icon <svg class="ic"> vẫn còn),
+     nhưng không có phần tử hay thuộc tính nào do nội dung độc hại sinh ra. */
+  const evil = JSON.parse(evalExpr(`JSON.stringify((() => {
+    const r = ${JSON.stringify(result('X'))};
+    r.objectives = [{ objective_id: 'o1', objective_code: '<img src=x onerror=alert(1)>',
+      objective_description: '<script>alert(2)</script>',
+      comment: 'Câu 1 (MT1) đạt 1/1 điểm <img src=x onerror=alert(3)>.',
+      evidence: ['<svg onload=alert(4)>'] }];
+    r.summary = '<script>alert(5)</script>';
+    return { html: dbEvalStudentPanel({ id: 's', ref_id: 's', approved: true, result: r }) };
+  })())`));
+  assert.match(evil.html, /&lt;script&gt;/, 'hiện dưới dạng chữ, không thực thi');
+  assert.match(evil.html, /&lt;svg/, 'thẻ lạ bị escape');
+  const safe = parseHTML(`<div id="probe">${evil.html}</div>`).document.getElementById('probe');
+  assert.equal(safe.querySelectorAll('script').length, 0, 'không có thẻ script nào được tạo');
+  assert.equal(safe.querySelectorAll('img').length, 0, 'không có thẻ img nào được tạo');
+  assert.equal(safe.querySelectorAll('[onerror], [onload]').length, 0, 'không có thuộc tính sự kiện nào');
 });

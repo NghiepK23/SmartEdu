@@ -121,6 +121,15 @@ export const DIRTY_DOZEN_CASES = [
     expectedRuleGuard: 'incoming().teacher_id == request.auth.uid',
   },
   {
+    id: 14,
+    name: 'Student scraping another student’s approved work evaluation',
+    path: 'work_evaluations/sub-2',
+    op: 'list',
+    auth: { uid: 'stu-1', token: { email_verified: true } },
+    payload: null,
+    expectedRuleGuard: 'existing().student_id == request.auth.uid || existing().teacher_id == request.auth.uid',
+  },
+  {
     id: 12,
     name: 'Blanket list query scraping on profiles and questions',
     path: 'profiles',

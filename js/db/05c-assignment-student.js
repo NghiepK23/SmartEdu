@@ -91,7 +91,7 @@ function dbAssignmentStudentList(d) {
           <span><small>Thời hạn</small><b>${dbDueText(a)}</b></span>
           <span><small>Điểm tối đa</small><b>${dbNum(a.max_score)} điểm</b></span>
         </div></div>
-      <div class="row">${dbSubmissionPill(a, mine[a.id])}${dbBtn(mine[a.id] ? 'Xem bài' : 'Làm bài', 'go', { page: 'assignments', id: a.id }, mine[a.id] ? 'light' : '')}</div></div>
+      <div class="row">${dbSubmissionPill(a, mine[a.id])}${dbEvalStudentBadge(dbEvalStudentRecord(d.myEvaluations, mine[a.id] && mine[a.id].id))}${dbBtn(mine[a.id] ? 'Xem bài' : 'Làm bài', 'go', { page: 'assignments', id: a.id }, mine[a.id] ? 'light' : '')}</div></div>
     </article>`;
   return `<section class="panel" aria-labelledby="db-h-sa">
     <h2 id="db-h-sa">Bài tập được giao</h2>
@@ -453,10 +453,12 @@ function dbAssignmentStudentDetail(d, a) {
       ${dbFormError()}
     </form>`;
   const submittedNotice = justSubmitted ? `<section class="db-assignment-submit-success" role="status"><span aria-hidden="true">✓</span><div><b>Nộp bài thành công!</b><p>Câu trắc nghiệm, đúng/sai, điền khuyết và ghép đôi được tự chấm; câu trả lời ngắn/tự luận sẽ có điểm sau khi giáo viên chấm bài.</p></div><button type="button" class="btn light" data-act="assignmentEditSubmitted" data-id="${h(a.id)}">Chỉnh sửa / nộp lại</button></section>` : '';
+  const myEval = !dbIsTeacher() && s ? dbEvalStudentRecord(d.myEvaluations, s.id) : null;
   return `${detailHeader}
   ${graded ? `<section class="panel" aria-labelledby="db-h-res"><h2 id="db-h-res">Kết quả</h2>
       <div class="facts db-key-facts"><div class="db-fact-score"><span>Điểm</span><b>${dbNum(s.score)} / ${dbNum(a.max_score)}</b></div><div class="db-fact-time"><span>Chấm lúc</span><b>${dbDateTime(s.graded_at)}</b></div>${dbRubricResult(d, s)}</div>
       ${s.feedback ? `<div class="db-prose"><b>Nhận xét của giáo viên:</b> ${h(s.feedback)}</div>` : ''}</section>` : ''}
+  ${myEval ? dbEvalStudentPanel(myEval) : ''}
   ${submittedNotice}
   ${flow && flow.started ? form : `<section class="panel" aria-labelledby="db-h-sw"><h2 id="db-h-sw">Bài làm</h2>
     ${graded || w === 'CLOSED' ? (s ? `${dbAssignmentStudentQuestions(d, s, false, DB_ASSIGNMENT_REVIEW)}${s.text_content ? `<div class="db-prose">${h(s.text_content)}</div>` : ''}${s.storage_path ? `<div class="db-file"><span class="db-file-name">${ic('overview', 14)}<span class="db-file-title">${h(dbSubName(s))}</span></span><span class="row db-file-actions">${dbBtn('Xem trước', 'previewSubmission', { path: s.storage_path, name: dbSubName(s) }, 'light mini')}${dbBtn('Tải xuống', 'downloadSubmission', { path: s.storage_path, name: dbSubName(s) }, 'light mini')}</span></div>` : ''}` : dbAssignmentStudentQuestions(d, null, false, DB_ASSIGNMENT_REVIEW)) : form}

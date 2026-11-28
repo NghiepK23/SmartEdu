@@ -290,6 +290,10 @@ Lưu ý bảo mật của backend:
   dẫn mã câu hỏi hoặc mục tiêu và mọi con số phải có trong bài chấm; câu chung chung, câu nêu
   số liệu không tồn tại bị **lọc bỏ ở máy chủ** (ghi lại lý do) trước khi giáo viên duyệt.
   Mục tiêu không có câu nào được chấm sẽ ghi *“chưa đủ căn cứ”* thay vì bịa nhận xét.
+  Sau khi giáo viên duyệt, **học sinh xem được nhận xét của chính bài mình** ngay trên trang kết quả
+  (bài tập) và trang *“Xem bài làm”* (bài kiểm tra): điểm, trạng thái học tập/phẩm chất kèm lý do,
+  điều làm tốt / cần cố gắng và nhận xét từng mục tiêu có thể mở phần chứng cứ. Danh sách bài có nhãn
+  *“Đã có nhận xét”*. Bản chưa duyệt hoặc chưa có kết quả không hiện gì; nhận xét của bạn khác bị Rules chặn.
   Gọi mô hình bằng **API key Gemini của chính giáo viên**; chưa có key hoặc mô hình lỗi vẫn
   trả nhận xét dự phòng có số liệu. Kết quả duyệt được lưu ở `work_evaluations`.
 - **Bảng nhận xét theo lớp**: bảng *STT · Họ và tên · Học tập · Phẩm chất, năng lực · Nhận xét*
