@@ -107,32 +107,17 @@ function dbHomeTrendChart(d) {
   const left = 42, right = 660, top = 18, bottom = 178, height = bottom - top;
   const maxValue = Math.max(...allValues);
   const max = maxValue <= 4 ? Math.max(1, maxValue) : Math.ceil(maxValue / 4) * 4;
-  const x = (index) => left + index * (right - left) / 6;
+  const x = (index) => left + (index + .5) * (right - left) / 7;
   const y = (value) => bottom - value * height / max;
-  const path = (values) => values.map((value, i) => {
-    const px = x(i).toFixed(1), py = y(value).toFixed(1);
-    if (!i) return `M${px} ${py}`;
-    const previousX = x(i - 1), previousY = y(values[i - 1]), midX = ((previousX + x(i)) / 2).toFixed(1);
-    return `C${midX} ${previousY.toFixed(1)} ${midX} ${py} ${px} ${py}`;
-  }).join(' ');
-  const area = (values) => `${path(values)} L${right} ${bottom} L${left} ${bottom} Z`;
   const grid = (max === 1 ? [0, max] : [0, Math.ceil(max / 2), max]).map((value) => {
     const yy = y(value);
     return `<line class="td-chart-grid-line" x1="${left}" y1="${yy}" x2="${right}" y2="${yy}"></line><text class="td-chart-axis-label" x="${left - 10}" y="${yy + 4}" text-anchor="end">${value}</text>`;
   }).join('');
-  const points = (values, tone, name) => values.map((value, i) => `<circle class="td-chart-point ${tone}" cx="${x(i)}" cy="${y(value)}" r="3.5"><title>${name} · ${trend.labels[i]}: ${value} lượt</title></circle>`).join('');
+  const bars = (values, tone, name, offset) => values.map((value, i) => `<rect class="td-chart-bar ${tone}" x="${x(i) + offset}" y="${y(value)}" width="10" height="${bottom - y(value)}" rx="3"><title>${name} · ${trend.labels[i]}: ${value} lượt</title></rect>`).join('');
   const dayLabels = trend.labels.map((label, i) => `<text class="td-chart-axis-label" x="${x(i)}" y="207" text-anchor="middle">${label}</text>`).join('');
   return `<svg class="td-activity-chart" viewBox="0 0 680 220" role="img" aria-label="Lượt nộp bài theo ngày trong 7 ngày qua. Bài tập: ${trend.assignments.join(', ')}. Bài kiểm tra: ${trend.assessments.join(', ')}.">
-    <defs>
-      <linearGradient id="td-assignment-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1f6f6b" stop-opacity=".28"></stop><stop offset="1" stop-color="#1f6f6b" stop-opacity="0"></stop></linearGradient>
-      <linearGradient id="td-assessment-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3b7d8c" stop-opacity=".24"></stop><stop offset="1" stop-color="#3b7d8c" stop-opacity="0"></stop></linearGradient>
-    </defs>
     ${grid}
-    <path class="td-chart-area td-chart-area-assignment" d="${area(trend.assignments)}"></path>
-    <path class="td-chart-area td-chart-area-assessment" d="${area(trend.assessments)}"></path>
-    <path class="td-chart-line td-chart-line-assignment" d="${path(trend.assignments)}"></path>
-    <path class="td-chart-line td-chart-line-assessment" d="${path(trend.assessments)}"></path>
-    ${points(trend.assignments, 'is-assignment', 'Bài tập')}${points(trend.assessments, 'is-assessment', 'Bài kiểm tra')}
+    ${bars(trend.assignments, 'is-assignment', 'Bài tập', -12)}${bars(trend.assessments, 'is-assessment', 'Bài kiểm tra', 2)}
     ${dayLabels}
   </svg>`;
 }
@@ -332,6 +317,16 @@ DB_ACT.homeFilterTable = (el) => {
   tbody.innerHTML = dbHomeWorkRowsHtml(dbHomeWorkItems(DB.data, dbIsTeacher()), DB_UI.homeTab, DB_UI.homeQuery);
 };
 
+function dbHomeGoalCard(title, percent, detail, page) {
+  return `<section class="panel v40-goal">
+    <header><span class="v40-goal-icon">${ic('target', 18)}</span><h3>${h(title)}</h3></header>
+    <div class="v40-goal-value">${percent == null ? '—' : percent + '%'}</div>
+    <p>${h(detail)}</p>
+    ${percent == null ? '' : `<progress max="100" value="${percent}" aria-label="${h(title)}">${percent}%</progress>`}
+    ${dbBtn('Xem tiến độ', 'go', { page }, 'light mini')}
+  </section>`;
+}
+
 function dbHomeTeacher(d) {
   d = { assignments: [], assessments: [], submissions: [], attempts: [], mastery: [], gaps: [], members: [], profiles: {}, objectives: [], topics: [], lessons: [], ...d };
   const subsBy = dbGroup(d.submissions, 'assignment_id'), attBy = dbGroup(d.attempts, 'assessment_id');
@@ -373,15 +368,16 @@ function dbHomeTeacher(d) {
   const dueRows = upcoming.slice(0, 3).map((a) => `<div class="td-deadline-row"><span class="td-deadline-icon">${ic('calendar', 16)}</span><span><b>${h(a.title)}</b><small>Hạn ${dbDateTime(a.due_at)} · ${(subsBy[a.id] || []).length}/${d.members.length} đã nộp</small></span>${dbBtn('Mở', 'go', { page: 'assignments', id: a.id }, 'light mini')}</div>`).join('')
     + openExams.slice(0, 2).map((e) => `<div class="td-deadline-row"><span class="td-deadline-icon is-sky">${ic('assessments', 16)}</span><span><b>${h(e.title)}</b><small>Đang mở · đóng ${dbDateTime(e.close_at)}</small></span>${dbBtn('Mở', 'go', { page: 'assessments', id: e.id, tab: 'attempts' }, 'light mini')}</div>`).join('');
   return `<div class="teacher-dashboard">
-    <section class="td-welcome"><div class="td-welcome-copy"><span class="td-eyebrow">TRUNG TÂM QUẢN LÝ GIẢNG DẠY · ${h(dbClass()?.name || 'LỚP ĐANG CHỌN')}</span><h2>${dashboardGreeting()}, ${h(dbName(DB.me))}</h2><p>Toàn cảnh hoạt động dạy học và những việc cần ưu tiên trong lớp của thầy/cô.</p>
-      <div class="td-welcome-actions">${dbBtn(ic('assignments', 17) + 'Tạo bài tập', 'go', { page: 'assignments', edit: 'new' })}${dbBtn(ic('lessons', 17) + 'Soạn bài', 'go', { page: 'content' }, 'light')}</div></div><span class="td-welcome-art" aria-hidden="true"><img src="assets/student-characters.webp" alt="" width="1400" height="665" decoding="async"></span></section>
+    <div class="v40-intro"><section class="td-welcome"><div class="td-welcome-copy"><span class="td-eyebrow">TRUNG TÂM QUẢN LÝ GIẢNG DẠY · ${h(dbClass()?.name || 'LỚP ĐANG CHỌN')}</span><h2>${dashboardGreeting()}, ${h(dbName(DB.me))}</h2><p>Toàn cảnh hoạt động dạy học và những việc cần ưu tiên trong lớp của thầy/cô.</p>
+      <div class="td-welcome-actions">${dbBtn(ic('assignments', 17) + 'Tạo bài tập', 'go', { page: 'assignments', edit: 'new' })}${dbBtn(ic('lessons', 17) + 'Soạn bài', 'go', { page: 'content' }, 'light')}</div></div></section>
+      ${dbHomeGoalCard('Tiến độ nộp bài', completion, completion == null ? 'Chưa có bài tập hoặc học sinh.' : `${completedPairs.size} / ${completionTotal} lượt nộp`, 'report')}
+    </div>
     <section class="td-metrics" aria-label="Tổng quan giảng dạy">
       <article class="td-metric"><span class="td-metric-icon">${ic('classes', 19)}</span><span class="td-metric-label">Lớp phụ trách</span><b>${DB.classes.length}</b><small>${h(dbClass()?.name || 'Chưa chọn lớp')}</small></article>
       <article class="td-metric"><span class="td-metric-icon is-sky">${ic('assignments', 19)}</span><span class="td-metric-label">Bài tập đang hoạt động</span><b>${activeAssignments.length}</b><small>Trong lớp đang chọn</small></article>
       <article class="td-metric"><span class="td-metric-icon is-good">${ic('trend', 19)}</span><span class="td-metric-label">Tỷ lệ hoàn thành</span><b>${completion == null ? '—' : completion + '%'}</b><small>${completion == null ? 'Chưa có bài tập hoặc học sinh' : completedPairs.size + ' / ' + completionTotal + ' lượt nộp'}</small></article>
       <article class="td-metric"><span class="td-metric-icon is-warn">${ic('students', 19)}</span><span class="td-metric-label">Học sinh cần hỗ trợ</span><b>${studentsToSupport}</b><small>Theo các mục tiêu đang mở</small></article>
     </section>
-    ${dbHomeWorkTableHtml(d, true)}
     <div class="td-dashboard-grid">
       <section class="panel td-panel td-analytics"><header class="td-section-head"><div><span class="td-eyebrow">PHÂN TÍCH HỌC TẬP</span><h3>Tiến độ và kết quả lớp học</h3></div>${dbBtn('Báo cáo chi tiết', 'go', { page: 'report' }, 'light mini')}</header>
         <div class="td-analytics-summary"><div><span>Bài tập đã giao</span><b>${activeAssignments.length}</b></div><div><span>Tổng lượt đã nộp</span><b>${completedPairs.size}</b></div><div><span>Mức nắm vững TB</span><b>${d.mastery.length ? dbPct(avg) : '—'}</b></div><div><span>Lượt kiểm tra đã chấm</span><b>${gradedTests.length}</b></div></div>
@@ -407,6 +403,7 @@ function dbHomeTeacher(d) {
       <section class="panel td-panel td-recent"><header class="td-section-head"><div><h3>Hoạt động gần đây</h3></div></header>${dbHomeEventRows(d)}</section>
       <section class="td-ai-card"><span class="td-ai-icon">${ic('spark', 18)}</span><span><b>EducMind AI</b><small>Khởi tạo câu hỏi từ mục tiêu học tập; thầy/cô duyệt trước khi sử dụng.</small></span>${dbBtn('Khám phá AI', 'go', { page: 'ai' }, 'light mini')}</section>
     </div>
+    ${dbHomeWorkTableHtml(d, true)}
   </div>`;
 }
 function dbHomeStudent(d) {
@@ -453,13 +450,17 @@ function dbHomeStudent(d) {
   const tasks = todoEx.map((e) => `<div class="td-task"><span class="td-task-icon is-sky">${ic('assessments', 18)}</span><span class="td-task-copy"><b>${h(e.title)}</b><small>Bài kiểm tra · ${e.duration_minutes} phút · đóng lúc ${dbDateTime(e.close_at)}</small></span>${dbBtn('Bắt đầu', 'go', { page: 'assessments', id: e.id }, 'light mini')}</div>`).join('')
     + todoAsg.map((a) => `<div class="td-task"><span class="td-task-icon">${ic('assignments', 18)}</span><span class="td-task-copy"><b>${h(a.title)}</b><small>Bài tập · ${dbDueText(a)}</small></span>${dbBtn('Làm bài', 'go', { page: 'assignments', id: a.id }, 'light mini')}</div>`).join('');
   return `<div class="student-dashboard sd-db-dashboard">
+    <div class="v40-intro"><section class="td-welcome"><div class="td-welcome-copy">
+      <span class="td-eyebrow">KHÔNG GIAN HỌC TẬP · ${h(dbClass()?.name || 'LỚP ĐANG CHỌN')}</span>
+      <h2>${dashboardGreeting()}, ${h(dbName(DB.me))}</h2><p>Theo dõi bài cần làm và kết quả học tập của em.</p>
+      <div class="td-welcome-actions">${dbBtn('Tiếp tục học', 'go', { page: 'lessons' })}${dbBtn('Xem lịch', 'go', { page: 'schedule' }, 'light')}</div>
+    </div></section>${dbHomeGoalCard('Tiến độ học tập', completionPercent, assignedTotal ? `${completedTotal} / ${assignedTotal} hoạt động đã hoàn thành` : 'Chưa có hoạt động được giao.', 'progress')}</div>
     <section class="sd-metrics" aria-label="Tóm tắt tiến độ học tập">
       <article class="sd-metric"><span class="sd-metric-icon">${ic('check', 18)}</span><b>${completedTotal}<small> / ${assignedTotal}</small></b><span>Bài đã hoàn thành</span>${completionPercent == null ? '' : `<span class="sd-metric-progress" role="progressbar" aria-label="Tỷ lệ hoàn thành" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${completionPercent}"><i style="width:${completionPercent}%"></i></span>`}</article>
       <article class="sd-metric"><span class="sd-metric-icon is-good">${ic('trend', 18)}</span><b>${averageScore == null ? '—' : averageScore + '%'}</b><span>${averageScore == null ? 'Chưa có điểm đã chấm' : 'Điểm trung bình bài tập'}</span></article>
-      <article class="sd-metric"><span class="sd-metric-icon is-sky">${ic('classes', 18)}</span><b>—</b><span>Thứ hạng chưa có dữ liệu</span></article>
-      <article class="sd-metric"><span class="sd-metric-icon is-cyan">${ic('clock', 18)}</span><b>—</b><span>Chưa có dữ liệu thời gian học</span></article>
+      <article class="sd-metric"><span class="sd-metric-icon is-sky">${ic('classes', 18)}</span><b>${todoAsg.length + todoEx.length}</b><span>Hoạt động cần làm</span></article>
+      <article class="sd-metric"><span class="sd-metric-icon is-cyan">${ic('clock', 18)}</span><b>${openGaps.length}</b><span>Mục tiêu cần củng cố</span></article>
     </section>
-    ${dbHomeWorkTableHtml(d, false)}
     <section class="sd-dashboard-grid db-student-grid">
       <section class="panel sd-db-panel sd-db-overview"><header class="td-section-head"><div><span class="td-eyebrow">TIẾN ĐỘ CÁ NHÂN</span><h3>Tiến độ học tập</h3></div><span class="sd-chart-period">7 ngày</span></header>
         <div class="sd-chart-legend"><span><i></i>Điểm bài tập đã chấm</span></div>${progressChart}
@@ -476,6 +477,7 @@ function dbHomeStudent(d) {
       </section>
       <section class="sd-db-motivation"><span class="td-metric-icon is-good">${ic('target', 19)}</span><div><span class="td-eyebrow">MỤC TIÊU CỦA EM</span><b>${assignedTotal ? `Đã hoàn thành ${completedTotal} / ${assignedTotal} hoạt động` : 'Bắt đầu hành trình học tập của em'}</b><small>${d.mastery.length ? `${dbPct(avg)} mức nắm vững trung bình · ${d.objectives.length} mục tiêu học tập` : 'Mỗi bài học và bài tập sẽ giúp EducMind cập nhật tiến độ của em.'}</small></div>${dbBtn('Tiếp tục học', 'go', { page: 'lessons' })}</section>
     </section>
+    ${dbHomeWorkTableHtml(d, false)}
   </div>`;
 }
 
