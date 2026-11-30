@@ -1,0 +1,60 @@
+/* Dashboard v40 adaptation: compact workspace, KPI tiles and warm chart accents. */
+:root:not([data-theme="dark"]){
+  --bg:#f6f5f2;--ink:#24221f;--muted:#625c56;--subtle:#706860;
+  --fill:#f4f1ed;--fill-2:#ede8e1;--line:#e8e2da;--line-strong:#d5cdc3;
+  --brand:#984720;--brand-ink:#823b19;--brand-soft:#f8e7da;
+  --cta-bg:#282421;--cta-bg-hover:#443a32;--cta-ink:#fff;
+  --btn-light:#f3eee8;--btn-light-hover:#eae2d9;
+}
+.teacher-dashboard,.sd-db-dashboard{
+  --v40-primary:#b9582c;--v40-secondary:#8177a9;
+  --v40-card:var(--surface);--v40-radius:16px;
+  gap:16px;
+}
+.v40-intro{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
+.v40-intro .td-welcome{
+  min-height:0;padding:clamp(18px,3vw,32px);border-radius:var(--v40-radius);
+  border:1px solid var(--line);background:var(--v40-card);color:var(--ink);box-shadow:none;
+}
+.v40-intro .td-welcome-copy{max-width:none}
+.v40-intro .td-welcome h2{color:var(--ink);font-size:clamp(23px,3vw,36px);overflow-wrap:anywhere}
+.v40-intro .td-welcome p{color:var(--muted)}
+.v40-intro .td-welcome .td-eyebrow{color:var(--brand-ink)}
+.v40-intro .td-welcome-actions .btn{background:var(--cta-bg);color:var(--cta-ink)}
+.v40-intro .td-welcome-actions .btn.light{background:var(--fill);border-color:var(--line);color:var(--ink)}
+.v40-intro .td-welcome-actions .btn:hover{filter:brightness(.92)}
+.v40-goal.panel{
+  display:grid;align-content:center;justify-items:start;gap:8px;min-width:0;margin:0;padding:20px;
+  background:color-mix(in srgb,var(--v40-primary) 9%,var(--surface));
+  border:1px solid var(--line);border-radius:var(--v40-radius);box-shadow:none;
+}
+.v40-goal header{display:flex;align-items:center;gap:8px}
+.v40-goal h3{font-size:.87rem}
+.v40-goal-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--surface);color:var(--brand-ink)}
+.v40-goal-value{font-size:clamp(25px,3vw,34px);font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+.v40-goal p{margin:0;color:var(--muted);font-size:.78rem}
+.v40-goal progress{width:100%;height:8px;accent-color:var(--v40-primary);margin:2px 0 5px}
+.teacher-dashboard .td-metrics .td-metric,.sd-db-dashboard .sd-metrics .sd-metric,
+.teacher-dashboard .panel:not(.v40-goal),.sd-db-dashboard .panel:not(.v40-goal){
+  background:var(--v40-card);border:1px solid var(--line);border-radius:var(--v40-radius);box-shadow:none;
+}
+.teacher-dashboard .td-chart-legend .is-assignment,.td-chart-bar.is-assignment{fill:var(--v40-primary);background:var(--v40-primary)}
+.teacher-dashboard .td-chart-legend .is-assessment,.td-chart-bar.is-assessment{fill:var(--v40-secondary);background:var(--v40-secondary)}
+.teacher-dashboard .td-chart-grid-line{stroke:var(--line);stroke-dasharray:3 4}
+.td-chart-bar:hover{opacity:.8}
+.sd-db-dashboard .sd-metric{min-width:0}
+@media(max-width:650px){.v40-intro{grid-template-columns:minmax(0,1fr);gap:10px}}
+:root:not([data-theme="dark"]) #app .layout>.side{
+  --lg-nav-ink:#524940;--lg-nav-ink-strong:#26211c;--lg-nav-hover:#f4efe9;
+  --lg-nav-active-a:#faeadf;--lg-nav-active-b:#f7e5d8;--lg-nav-active-ink:#823b19;--lg-nav-active-rim:none;
+  background:var(--surface)!important;color:var(--ink)!important;
+  border-color:var(--line)!important;box-shadow:none!important;
+}
+:root:not([data-theme="dark"]) #app .layout>.side :is(.grp h2,.side-brand-copy b,.side-brand-copy small,.side-user-copy b,.side-user-copy small){color:var(--muted)}
+:root:not([data-theme="dark"]) #app .layout>.side :is(.side-search,.side-user-card,.side-toggle){background:var(--fill);color:var(--ink);border-color:var(--line)}
+:root:not([data-theme="dark"]) #app .layout>.side .items .nav .nav-ic-tile{background:transparent!important;box-shadow:none!important;color:inherit!important}
+:root:not([data-theme="dark"]) #app .layout>.side .items .nav .nav-ic-tile .ic{color:inherit!important;filter:none}
+:root:not([data-theme="dark"]) #app .layout>.side .side-search input{
+  background:var(--fill)!important;color:var(--ink)!important;border-color:var(--line)!important;box-shadow:none!important;
+}
+:root:not([data-theme="dark"]) #app .layout>.side .side-search :is(input::placeholder,.ic){color:var(--muted)}
